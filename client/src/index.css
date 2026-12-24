@@ -1,1 +1,153 @@
 @import "tailwindcss";
+
+@theme {
+    --font-sans: "Plus Jakarta Sans", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-lg: 0.625rem;
+  --radius-xl: 1rem;
+
+  /* Brand teal (replaces Tailwind's indigo; 900 is the sidebar) */
+  --color-indigo-50: #e6f2f2;
+  --color-indigo-100: #cce5e5;
+  --color-indigo-200: #99cbcb;
+  --color-indigo-300: #66b0b0;
+  --color-indigo-400: #339595;
+  --color-indigo-500: #108080;
+  --color-indigo-600: #0b6e6e;
+  --color-indigo-700: #095b5b;
+  --color-indigo-800: #0a4a52;
+  --color-indigo-900: #0b3a47;
+  --color-indigo-950: #072833;
+
+  /* Cool neutrals (replaces Tailwind's gray; 50 is the page background) */
+  --color-gray-50: #f3f6f9;
+  --color-gray-100: #e9eef3;
+  --color-gray-200: #dce3ea;
+  --color-gray-300: #c3cdd7;
+  --color-gray-400: #94a3b3;
+  --color-gray-500: #6b7a8c;
+  --color-gray-600: #4f5d6e;
+  --color-gray-700: #3a4757;
+  --color-gray-800: #243040;
+  --color-gray-900: #111c2d;
+  --color-gray-950: #0a1220;
+
+  --color-chalk: #f4a340; /* amber accent */
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    background: var(--color-gray-50);
+    color: var(--color-gray-900);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+  input,
+  select,
+  textarea {
+    background-color: white;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-indigo-500);
+    outline-offset: 2px;
+  }
+  tbody tr:hover td {
+    background-color: var(--color-gray-50);
+  }
+}
+
+/* Panels: hairline border instead of the generic grey drop shadow */
+.shadow {
+  box-shadow: 0 0 0 1px var(--color-gray-200), 0 1px 2px rgb(20 32 27 / 0.04) !important;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.pop {
+  animation: pop 150ms ease-out;
+}
+.fade-in {
+  animation: fade 150ms ease-out;
+}
+.slide-in {
+  animation: slide-in 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop,
+  .fade-in,
+  .slide-in {
+    animation: none;
+  }
+}
+/* Bangla needs more room than Latin: tight spacing breaks joined letters and mātrās */
+html:lang(bn) {
+  font-size: 106%;
+}
+html:lang(bn) * {
+  letter-spacing: 0 !important;
+  line-height: 1.6 !important;
+}
+html:lang(bn) h1,
+html:lang(bn) h2 {
+  line-height: 1.4 !important;
+}
+
+/* Fee receipt: print only the receipt itself */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .receipt-print,
+  .receipt-print * {
+    visibility: visible !important;
+  }
+  .receipt-print {
+    position: fixed;
+    inset: 0;
+    margin: 0 auto;
+    max-width: 640px;
+    border: none !important;
+    border-radius: 0 !important;
+    background: white;
+  }
+  .receipt-no-print {
+    display: none !important;
+  }
+}

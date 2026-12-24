@@ -6,6 +6,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     api
@@ -15,19 +16,31 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
+  // The API says the session is over (expired, account disabled, center locked): go back to sign in
+  useEffect(() => {
+    const onEnded = (e) => {
+      setUser(null);
+      setNotice(e.detail || "");
+    };
+    window.addEventListener("aponiq:session-ended", onEnded);
+    return () => window.removeEventListener("aponiq:session-ended", onEnded);
+  }, []);
+
   const login = async (phone, password) => {
     const res = await api.post("/auth/login", { phone, password });
+    setNotice("");
     setUser(res.data.user);
     return res.data.user;
   };
 
   const logout = async () => {
     await api.post("/auth/logout");
+    setNotice("");
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, notice, clearNotice: () => setNotice("") }}>
       {children}
     </AuthContext.Provider>
   );

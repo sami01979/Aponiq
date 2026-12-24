@@ -2,17 +2,28 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth, roleHome } from "./context/AuthContext";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import DashboardLayout from "./layouts/DashboardLayout";
+import ParentLayout from "./layouts/ParentLayout";
 import Login from "./pages/auth/Login";
+import Register from "./pages/auth/Register";
 import AdminHome from "./pages/admin/AdminHome";
 import Students from "./pages/admin/Students";
+import StudentDetail from "./pages/admin/StudentDetail";
 import People from "./pages/admin/People";
 import Batches from "./pages/admin/Batches";
+import BatchDetail from "./pages/admin/BatchDetail";
+import Fees from "./pages/admin/Fees";
+import Announcements from "./pages/admin/Announcements";
 import Attendance from "./pages/shared/Attendance";
+import TeacherAttendance from "./pages/admin/TeacherAttendance";
+import Exams from "./pages/shared/Exams";
+import AnnouncementFeed from "./pages/shared/AnnouncementFeed";
 import TeacherHome from "./pages/teacher/TeacherHome";
 import ParentHome from "./pages/parent/ParentHome";
-import Fees from "./pages/admin/Fees";
+import ParentAttendance from "./pages/parent/ParentAttendance";
+import ParentFees from "./pages/parent/ParentFees";
+import ParentResults from "./pages/parent/ParentResults";
+import ParentNotices from "./pages/parent/ParentNotices";
 import Centers from "./pages/superadmin/Centers";
-import Register from "./pages/auth/Register";
 
 function RootRedirect() {
   const { user, loading } = useAuth();
@@ -45,20 +56,44 @@ export default function App() {
         <>
           <Route index element={<AdminHome />} />
           <Route path="students" element={<Students />} />
+          <Route path="students/:id" element={<StudentDetail />} />
           <Route path="people" element={<People />} />
           <Route path="batches" element={<Batches />} />
-          <Route path="attendance" element={<Attendance />} />
+          <Route path="batches/:id" element={<BatchDetail />} />
+          <Route path="teacher-attendance" element={<TeacherAttendance />} />
+          <Route path="exams" element={<Exams />} />
           <Route path="fees" element={<Fees />} />
+          <Route path="announcements" element={<Announcements />} />
         </>
       )}
+
       {portal(
         "teacher",
         <>
           <Route index element={<TeacherHome />} />
+          <Route path="batches/:id" element={<BatchDetail />} />
           <Route path="attendance" element={<Attendance />} />
+          <Route path="exams" element={<Exams />} />
+          <Route path="announcements" element={<AnnouncementFeed />} />
         </>
       )}
-      {portal("parent", <Route index element={<ParentHome />} />)}
+
+      {/* Parents get their own mobile-first layout */}
+      <Route
+        path="/parent"
+        element={
+          <ProtectedRoute roles={["parent"]}>
+            <ParentLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<ParentHome />} />
+        <Route path="attendance" element={<ParentAttendance />} />
+        <Route path="fees" element={<ParentFees />} />
+        <Route path="results" element={<ParentResults />} />
+        <Route path="announcements" element={<ParentNotices />} />
+      </Route>
+
       {portal("superadmin", <Route index element={<Centers />} />)}
 
       <Route path="*" element={<Navigate to="/" replace />} />

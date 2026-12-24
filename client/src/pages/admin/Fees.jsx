@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 import api from "../../api/axios";
 import Modal from "../../components/Modal";
+import FeeReceipt from "../../components/FeeReceipt";
+import { dhakaDay } from "../../utils/date";
 
-const currentMonth = () => {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 7);
-};
+const currentMonth = () => dhakaDay().slice(0, 7);
+
+const Card = ({ label, value, color = "" }) => (
+  <div className="bg-white rounded-xl shadow p-4">
+    <div className="text-sm text-gray-500">{label}</div>
+    <div className={`text-2xl font-bold mt-1 ${color}`}>৳{value}</div>
+  </div>
+);
 
 const BADGE = {
   paid: "bg-green-100 text-green-700",
@@ -28,6 +34,7 @@ export default function Fees() {
 
   // payment modal
   const [payFee, setPayFee] = useState(null);
+  const [receipt, setReceipt] = useState(null); // { feeId, paymentIndex }
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("cash");
   const [note, setNote] = useState("");
@@ -77,12 +84,15 @@ export default function Fees() {
     setError("");
     setSaving(true);
     try {
-      await api.post(`/fees/${payFee._id}/pay`, {
+      const feeId = payFee._id;
+      const paymentIndex = payFee.payments.length;
+      await api.post(`/fees/${feeId}/pay`, {
         amount: Number(amount),
         method,
         note: note || undefined,
       });
       setPayFee(null);
+      setReceipt({ feeId, paymentIndex });
       load();
     } catch (err) {
       setError(err.response?.data?.message || "Failed to record payment");
@@ -90,13 +100,6 @@ export default function Fees() {
       setSaving(false);
     }
   };
-
-  const Card = ({ label, value, color = "" }) => (
-    <div className="bg-white rounded-xl shadow p-4">
-      <div className="text-sm text-gray-500">{label}</div>
-      <div className={`text-2xl font-bold mt-1 ${color}`}>৳{value}</div>
-    </div>
-  );
 
   return (
     <div>
@@ -240,17 +243,38 @@ export default function Fees() {
           <div className="text-sm font-medium text-gray-600 mb-1">Payment history</div>
           <div className="border rounded-lg divide-y text-sm">
             {payFee.payments.map((p, i) => (
-              <div key={i} className="flex justify-between p-2">
+              <div key={i} className="flex items-center justify-between gap-2 p-2">
                 <span>
                   ৳{p.amount} <span className="text-gray-400 capitalize">via {p.method}</span>
                   {p.note && <span className="text-gray-400"> · {p.note}</span>}
                 </span>
-                <span className="text-gray-400">{new Date(p.paidAt).toLocaleDateString()}</span>
+                <span className="flex items-center gap-3 whitespace-nowrap">
+                  <span className="text-gray-400">{new Date(p.paidAt).toLocaleDateString()}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const feeId = payFee._id;
+                      setPayFee(null);
+                      setReceipt({ feeId, paymentIndex: i });
+                    }}
+                    className="font-medium text-indigo-700 hover:underline"
+                  >
+                    Receipt
+                  </button>
+                </span>
               </div>
             ))}
             {payFee.payments.length === 0 && <div className="p-3 text-gray-400">No payments yet</div>}
           </div>
         </Modal>
+      )}
+
+      {receipt && (
+        <FeeReceipt
+          feeId={receipt.feeId}
+          paymentIndex={receipt.paymentIndex}
+          onClose={() => setReceipt(null)}
+        />
       )}
     </div>
   );

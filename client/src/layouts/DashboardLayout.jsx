@@ -1,27 +1,100 @@
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import {
+  Building2,
+  CalendarCheck,
+  ClipboardList,
+  GraduationCap,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  Menu,
+  UserCheck,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-
+import Logo from "../components/Logo";
 
 const NAV = {
-    admin: [
-    { to: "/admin", label: "Dashboard", end: true },
-    { to: "/admin/students", label: "Students" },
-    { to: "/admin/people", label: "People" },
-    { to: "/admin/batches", label: "Batches" },
-    { to: "/admin/attendance", label: "Attendance" },
-    { to: "/admin/fees", label: "Fees" },
+  admin: [
+    { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
+    { to: "/admin/students", label: "Students", icon: GraduationCap },
+    { to: "/admin/people", label: "People", icon: Users },
+    { to: "/admin/batches", label: "Batches", icon: Layers },
+    { to: "/admin/teacher-attendance", label: "Teacher attendance", icon: UserCheck },
+    { to: "/admin/exams", label: "Exams", icon: ClipboardList },
+    { to: "/admin/fees", label: "Fees", icon: Wallet },
+    { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
   ],
   teacher: [
-    { to: "/teacher", label: "Dashboard", end: true },
-    { to: "/teacher/attendance", label: "Attendance" },
+    { to: "/teacher", label: "Dashboard", icon: LayoutDashboard, end: true },
+    { to: "/teacher/attendance", label: "Attendance", icon: CalendarCheck },
+    { to: "/teacher/exams", label: "Exams", icon: ClipboardList },
+    { to: "/teacher/announcements", label: "Announcements", icon: Megaphone },
   ],
-  parent: [{ to: "/parent", label: "Dashboard", end: true }],
-  superadmin: [{ to: "/superadmin", label: "Centers", end: true }],
+
+  superadmin: [{ to: "/superadmin", label: "Centers", icon: Building2, end: true }],
 };
+
+const ROLE_LABEL = {
+  admin: "Center admin",
+  teacher: "Teacher",
+  parent: "Parent",
+  superadmin: "Platform owner",
+};
+
+function SidebarContent({ user, onNavigate, onLogout }) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="px-5 py-6">
+        <Logo subtitle={user.centerName} />
+      </div>
+
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3">
+        {NAV[user.role].map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition-colors ${
+                isActive ? "bg-indigo-600 font-semibold text-white" : "text-white/70 hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <Icon size={18} strokeWidth={1.75} />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="border-t border-white/10 p-4">
+        <div className="truncate text-sm font-medium text-white">{user.name}</div>
+        <div className="text-xs text-white/50">{ROLE_LABEL[user.role]}</div>
+        <button onClick={onLogout} className="mt-3 flex items-center gap-2 text-sm text-white/70 hover:text-white">
+          <LogOut size={16} strokeWidth={1.75} />
+          Sign out
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   const handleLogout = async () => {
     await logout();
@@ -29,44 +102,39 @@ export default function DashboardLayout() {
   };
 
   return (
-    <div className="min-h-screen flex bg-gray-50">
-      <aside className="w-56 bg-white border-r p-4 hidden md:block">
-        <div className="text-xl font-bold mb-6">Aponiq</div>
-        <nav className="space-y-1">
-          {NAV[user.role].map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `block rounded-lg px-3 py-2 text-sm ${
-                  isActive ? "bg-indigo-50 text-indigo-700 font-medium" : "text-gray-600 hover:bg-gray-100"
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
+    <div className="min-h-screen md:grid md:grid-cols-[15.5rem_1fr]">
+      <aside className="sticky top-0 hidden h-screen bg-indigo-900 md:block">
+        <SidebarContent user={user} onLogout={handleLogout} />
       </aside>
 
-      <div className="flex-1 flex flex-col">
-        <header className="bg-white border-b px-4 py-3 flex items-center justify-between">
-          <div className="font-semibold md:hidden">Aponiq</div>
-          <div className="text-sm text-gray-600 ml-auto flex items-center gap-4">
-            <span>
-              {user.name} <span className="text-gray-400">({user.role})</span>
-            </span>
-            <button onClick={handleLogout} className="text-red-600 hover:underline">
-              Logout
-            </button>
-          </div>
-        </header>
+      <header className="sticky top-0 z-30 flex items-center justify-between bg-indigo-900 px-4 py-3 md:hidden">
+        <Logo />
+        <button aria-label="Open menu" onClick={() => setOpen(true)} className="p-1 text-white">
+          <Menu size={24} />
+        </button>
+      </header>
 
-        <main className="p-4 md:p-6">
+      {open && (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <div className="fade-in absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
+          <aside className="slide-in absolute inset-y-0 left-0 w-72 bg-indigo-900">
+            <button
+              aria-label="Close menu"
+              onClick={() => setOpen(false)}
+              className="absolute right-3 top-5 p-1 text-white/70 hover:text-white"
+            >
+              <X size={22} />
+            </button>
+            <SidebarContent user={user} onNavigate={() => setOpen(false)} onLogout={handleLogout} />
+          </aside>
+        </div>
+      )}
+
+      <main className="min-w-0 p-4 md:p-8">
+        <div className="mx-auto max-w-6xl">
           <Outlet />
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

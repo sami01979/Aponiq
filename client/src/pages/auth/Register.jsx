@@ -2,8 +2,19 @@ import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import api from "../../api/axios";
 import { useAuth, roleHome } from "../../context/AuthContext";
+import AuthShell from "../../components/AuthShell";
 
-const input = "w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500";
+const field =
+  "w-full rounded-lg border border-gray-300 px-3 py-2.5 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25";
+
+function Field({ label, children }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-gray-700">{label}</span>
+      {children}
+    </label>
+  );
+}
 
 export default function Register() {
   const { user } = useAuth();
@@ -21,7 +32,7 @@ export default function Register() {
     setError("");
 
     if (form.password !== form.confirm) {
-      setError("Passwords do not match");
+      setError("The two passwords are different. Type the same password in both fields.");
       return;
     }
 
@@ -35,7 +46,7 @@ export default function Register() {
       });
       setDone(true);
     } catch (err) {
-      setError(err.response?.data?.message || "Registration failed");
+      setError(err.response?.data?.message || "Could not submit. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -43,79 +54,84 @@ export default function Register() {
 
   if (done) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-        <div className="w-full max-w-sm bg-white rounded-xl shadow p-6 text-center space-y-3">
-          <div className="text-4xl">✅</div>
-          <h1 className="text-xl font-bold">Registration received</h1>
-          <p className="text-gray-500 text-sm">
-            Thank you! Your center will be activated after review. We'll contact you on{" "}
-            <span className="font-medium">{form.phone}</span>.
-          </p>
-          <Link to="/login" className="inline-block text-indigo-600 hover:underline text-sm">
+      <AuthShell
+        title="Registration received"
+        subtitle={`We will review your center and call ${form.phone} once it is approved. You can sign in after that.`}
+        footer={
+          <Link to="/login" className="font-medium text-indigo-700 hover:underline">
             Back to sign in
           </Link>
-        </div>
-      </div>
+        }
+      />
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm bg-white rounded-xl shadow p-6 space-y-4">
-        <h1 className="text-2xl font-bold text-center">Aponiq</h1>
-        <p className="text-center text-gray-500 text-sm">Register your coaching center</p>
+    <AuthShell
+      title="Register your center"
+      subtitle="We review every registration and contact you before activating it."
+      footer={
+        <>
+          Already registered?{" "}
+          <Link to="/login" className="font-medium text-indigo-700 hover:underline">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
-        {error && <div className="bg-red-50 text-red-600 text-sm rounded p-2">{error}</div>}
-
-        <input
-          className={input}
-          placeholder="Coaching center name"
-          value={form.centerName}
-          onChange={set("centerName")}
-          required
-        />
-        <input className={input} placeholder="Your full name" value={form.name} onChange={set("name")} required />
-        <input
-          type="tel"
-          className={input}
-          placeholder="Phone number (your login id)"
-          value={form.phone}
-          onChange={set("phone")}
-          required
-        />
-        <input
-          type="password"
-          className={input}
-          placeholder="Password (min 6)"
-          value={form.password}
-          onChange={set("password")}
-          minLength={6}
-          required
-        />
-        <input
-          type="password"
-          className={input}
-          placeholder="Confirm password"
-          value={form.confirm}
-          onChange={set("confirm")}
-          required
-        />
+        <Field label="Coaching center name">
+          <input className={field} value={form.centerName} onChange={set("centerName")} required />
+        </Field>
+        <Field label="Your full name">
+          <input className={field} autoComplete="name" value={form.name} onChange={set("name")} required />
+        </Field>
+        <Field label="Phone number (you will sign in with this)">
+          <input
+            type="tel"
+            className={field}
+            autoComplete="tel"
+            value={form.phone}
+            onChange={set("phone")}
+            required
+          />
+        </Field>
+        <Field label="Password (at least 6 characters)">
+          <input
+            type="password"
+            className={field}
+            autoComplete="new-password"
+            value={form.password}
+            onChange={set("password")}
+            minLength={6}
+            required
+          />
+        </Field>
+        <Field label="Confirm password">
+          <input
+            type="password"
+            className={field}
+            autoComplete="new-password"
+            value={form.confirm}
+            onChange={set("confirm")}
+            required
+          />
+        </Field>
 
         <button
           type="submit"
           disabled={submitting}
-          className="w-full bg-indigo-600 text-white rounded-lg py-2 font-medium hover:bg-indigo-700 disabled:opacity-60"
+          className="w-full rounded-lg bg-indigo-600 py-2.5 font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
         >
-          {submitting ? "Submitting..." : "Register"}
+          {submitting ? "Submitting..." : "Submit registration"}
         </button>
-
-        <p className="text-center text-sm text-gray-500">
-          Already registered?{" "}
-          <Link to="/login" className="text-indigo-600 hover:underline">
-            Sign in
-          </Link>
-        </p>
       </form>
-    </div>
+    </AuthShell>
   );
 }

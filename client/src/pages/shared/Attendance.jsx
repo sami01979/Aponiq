@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import api from "../../api/axios";
+import { dhakaDay } from "../../utils/date";
 
-// Local date as YYYY-MM-DD (avoids UTC off-by-one in Bangladesh mornings)
-const today = () => {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const today = () => dhakaDay(); // Bangladesh date, same as the server
+
+const fmtTime = (hhmm) => {
+  if (!hhmm) return "";
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
 };
 
 const OPTIONS = [
-  { value: "present", label: "Present", active: "bg-green-600 text-white" },
-  { value: "absent", label: "Absent", active: "bg-red-600 text-white" },
-  { value: "late", label: "Late", active: "bg-amber-500 text-white" },
+  { value: "present", short: "P", label: "Present", on: "border-indigo-600 bg-indigo-600 text-white" },
+  { value: "absent", short: "A", label: "Absent", on: "border-red-700 bg-red-700 text-white" },
+  { value: "late", short: "L", label: "Late", on: "border-amber-500 bg-amber-500 text-white" },
 ];
 
 export default function Attendance() {
@@ -19,7 +22,9 @@ export default function Attendance() {
   const [date, setDate] = useState(today());
   const [roster, setRoster] = useState([]);
   const [statuses, setStatuses] = useState({});
-  const [saved, setSaved] = useState(false);
+  const [hasRecord, setHasRecord] = useState(false); // attendance already saved for this batch and date
+  const [changed, setChanged] = useState(false); // edited since the last load or save
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -32,31 +37,48 @@ export default function Attendance() {
 
   useEffect(() => {
     if (!batchId || !date) return;
+    let cancelled = false;
     setError("");
-    setSaved(false);
+    setLoading(true);
+
     api
       .get("/attendance", { params: { batchId, date } })
       .then((r) => {
+        if (cancelled) return;
         setRoster(r.data.roster);
         const map = {};
         r.data.roster.forEach((s) => (map[s._id] = "present"));
         r.data.attendance?.records.forEach((rec) => (map[rec.student] = rec.status));
         setStatuses(map);
-        setSaved(!!r.data.attendance);
+        setHasRecord(Boolean(r.data.attendance));
+        setChanged(false);
       })
-      .catch((err) => setError(err.response?.data?.message || "Failed to load"));
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || "Could not load the class list");
+      })
+      .finally(() => !cancelled && setLoading(false));
+
+    return () => {
+      cancelled = true;
+    };
   }, [batchId, date]);
+
+  // Don't silently throw away edits when switching batch or date
+  const guard = (apply) => {
+    if (changed && !window.confirm("You have unsaved changes. Discard them?")) return;
+    apply();
+  };
 
   const setStatus = (id, status) => {
     setStatuses((s) => ({ ...s, [id]: status }));
-    setSaved(false);
+    setChanged(true);
   };
 
-  const markAll = (status) => {
+  const markAllPresent = () => {
     const map = {};
-    roster.forEach((s) => (map[s._id] = status));
+    roster.forEach((s) => (map[s._id] = "present"));
     setStatuses(map);
-    setSaved(false);
+    setChanged(true);
   };
 
   const save = async () => {
@@ -68,97 +90,147 @@ export default function Attendance() {
         date,
         records: roster.map((s) => ({ studentId: s._id, status: statuses[s._id] })),
       });
-      setSaved(true);
+      setHasRecord(true);
+      setChanged(false);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to save");
+      setError(err.response?.data?.message || "Could not save. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
   };
 
-  const counts = Object.values(statuses).reduce((c, s) => ({ ...c, [s]: (c[s] || 0) + 1 }), {});
+  const counts = { present: 0, absent: 0, late: 0 };
+  roster.forEach((s) => counts[statuses[s._id] || "present"]++);
+
+  const batch = batches.find((b) => b._id === batchId);
+  const canSave = changed || !hasRecord;
+  const dateLabel = new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+  if (batches.length === 0) {
+    return (
+      <div>
+        <h1 className="mb-2 text-2xl font-bold tracking-tight">Attendance</h1>
+        <p className="text-gray-500">No batches are available yet.</p>
+      </div>
+    );
+  }
 
   return (
     <div>
-      <h1 className="text-xl font-semibold mb-4">Attendance</h1>
+      <div className="-mx-4 -mt-4 bg-indigo-600 px-4 pb-5 pt-5 text-white md:mx-0 md:mt-0 md:rounded-2xl md:p-6">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-white/80">
+          <span>Attendance, {dateLabel}</span>
+          <input
+            type="date"
+            aria-label="Change date"
+            value={date}
+            onChange={(e) => e.target.value && guard(() => setDate(e.target.value))}
+            className="rounded-lg bg-white/15 px-2 py-1 text-white [color-scheme:dark]"
+          />
+        </div>
 
-      <div className="flex flex-wrap gap-3 mb-4">
         <select
+          aria-label="Batch"
           value={batchId}
-          onChange={(e) => setBatchId(e.target.value)}
-          className="border rounded-lg px-3 py-2 text-sm"
+          onChange={(e) => guard(() => setBatchId(e.target.value))}
+          className="mt-2 w-full bg-transparent text-2xl font-bold outline-none md:w-auto"
         >
           {batches.map((b) => (
-            <option key={b._id} value={b._id}>
+            <option key={b._id} value={b._id} className="text-gray-900">
               {b.name}
+              {b.startTime ? `, ${fmtTime(b.startTime)}` : ""}
             </option>
           ))}
         </select>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className="border rounded-lg px-3 py-2 text-sm"
-        />
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="rounded-lg bg-white/20 px-3 py-1.5 text-sm">
+            Present <b>{counts.present}</b>
+          </span>
+          <span className="rounded-lg bg-white/20 px-3 py-1.5 text-sm">
+            Absent <b>{counts.absent}</b>
+          </span>
+          {counts.late > 0 && (
+            <span className="rounded-lg bg-white/20 px-3 py-1.5 text-sm">
+              Late <b>{counts.late}</b>
+            </span>
+          )}
+          <button
+            onClick={markAllPresent}
+            disabled={roster.length === 0}
+            className="ml-auto rounded-lg bg-chalk px-4 py-1.5 text-sm font-semibold text-gray-900 hover:brightness-95 disabled:opacity-50"
+          >
+            All present
+          </button>
+        </div>
       </div>
 
-      {batches.length === 0 && <div className="text-gray-400">No batches available.</div>}
-      {error && <div className="bg-red-50 text-red-600 text-sm rounded p-2 mb-3">{error}</div>}
-
-      {roster.length > 0 && (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-sm">
-            <div className="text-gray-500">
-              Present {counts.present || 0} · Absent {counts.absent || 0} · Late {counts.late || 0}
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => markAll("present")} className="text-indigo-600 hover:underline">
-                All present
-              </button>
-              <button onClick={() => markAll("absent")} className="text-indigo-600 hover:underline">
-                All absent
-              </button>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl shadow divide-y">
-            {roster.map((s) => (
-              <div key={s._id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-                <div>
-                  {s.name} <span className="text-xs text-gray-400">{s.studentId}</span>
-                </div>
-                <div className="flex gap-1">
-                  {OPTIONS.map((o) => (
-                    <button
-                      key={o.value}
-                      onClick={() => setStatus(s._id, o.value)}
-                      className={`px-3 py-1 rounded-lg text-sm border ${
-                        statuses[s._id] === o.value ? o.active : "bg-white text-gray-600"
-                      }`}
-                    >
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-3 mt-4">
-            <button
-              onClick={save}
-              disabled={saving}
-              className="bg-indigo-600 text-white rounded-lg px-5 py-2 disabled:opacity-60"
-            >
-              {saving ? "Saving..." : "Save attendance"}
-            </button>
-            {saved && <span className="text-green-600 text-sm">Saved</span>}
-          </div>
-        </>
+      {error && (
+        <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
       )}
 
-      {batchId && roster.length === 0 && !error && (
-        <div className="text-gray-400">No students enrolled in this batch yet.</div>
+      {loading ? (
+        <p className="mt-6 text-gray-500">Loading...</p>
+      ) : roster.length === 0 && !error ? (
+        <p className="mt-6 text-gray-500">
+          No students are enrolled in {batch?.name || "this batch"} yet. Enroll students from the Batches page.
+        </p>
+      ) : (
+        roster.length > 0 && (
+          <>
+            <ul className="mt-4 divide-y divide-gray-100 overflow-hidden rounded-2xl bg-white shadow">
+              {roster.map((s) => (
+                <li key={s._id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{s.name}</div>
+                    <div className="text-sm text-gray-500">
+                      {s.roll ? `Roll ${String(s.roll).padStart(2, "0")}` : s.studentId}
+                    </div>
+                  </div>
+                  <div role="group" aria-label={`Attendance for ${s.name}`} className="flex shrink-0 gap-2">
+                    {OPTIONS.map((o) => {
+                      const active = statuses[s._id] === o.value;
+                      return (
+                        <button
+                          key={o.value}
+                          onClick={() => setStatus(s._id, o.value)}
+                          aria-pressed={active}
+                          aria-label={o.label}
+                          className={`grid size-11 place-items-center rounded-xl border text-sm font-bold ${
+                            active ? o.on : "border-gray-200 bg-gray-50 text-gray-500"
+                          }`}
+                        >
+                          {o.short}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="sticky bottom-0 z-10 -mx-4 mt-4 border-t border-gray-200 bg-white px-4 py-3 md:mx-0 md:rounded-2xl md:border">
+              <button
+                onClick={save}
+                disabled={saving || !canSave}
+                className="w-full rounded-xl bg-indigo-600 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {saving ? "Saving..." : !canSave ? "Saved" : "Save attendance"}
+              </button>
+              <p className="mt-2 text-center text-sm text-gray-500">
+                {counts.absent === 0
+                  ? "Everyone is marked present"
+                  : `${counts.absent} student${counts.absent > 1 ? "s" : ""} marked absent`}
+              </p>
+            </div>
+          </>
+        )
       )}
     </div>
   );

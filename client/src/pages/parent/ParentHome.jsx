@@ -1,150 +1,142 @@
-import { useEffect, useState } from "react";
-import api from "../../api/axios";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
+import { useLang } from "../../context/LangContext";
+import { gradeOf } from "../../utils/grade";
+import { dhakaDay } from "../../utils/date";
 
-const monthNow = () => new Date().toISOString().slice(0, 7);
-
-const FEE_BADGE = {
-  paid: "bg-green-100 text-green-700",
-  partial: "bg-amber-100 text-amber-700",
-  due: "bg-red-100 text-red-700",
-};
-
-const ATT_COLOR = {
-  present: "text-green-600",
-  absent: "text-red-600",
-  late: "text-amber-600",
-};
-
-function ChildCard({ child }) {
-  const [att, setAtt] = useState(null);
-  const [fees, setFees] = useState(null);
-  const month = monthNow();
-
-  useEffect(() => {
-    api
-      .get(`/attendance/student/${child._id}`, { params: { from: `${month}-01`, to: `${month}-31` } })
-      .then((r) => setAtt(r.data))
-      .catch(() => setAtt({ summary: { present: 0, absent: 0, late: 0, total: 0 }, entries: [] }));
-    api
-      .get(`/fees/student/${child._id}`)
-      .then((r) => setFees(r.data))
-      .catch(() => setFees({ totalDue: 0, fees: [] }));
-  }, [child._id, month]);
-
-  const s = att?.summary;
-  const rate = s && s.total > 0 ? Math.round(((s.present + s.late) / s.total) * 100) : null;
-
-  return (
-    <div className="bg-white rounded-xl shadow p-4 space-y-5">
-      <div>
-        <div className="text-lg font-semibold">{child.name}</div>
-        <div className="text-sm text-gray-400">{child.studentId}</div>
-      </div>
-
-      <div>
-        <div className="text-sm font-medium text-gray-600 mb-2">Attendance this month</div>
-        {!att ? (
-          <div className="text-gray-400 text-sm">Loading...</div>
-        ) : s.total === 0 ? (
-          <div className="text-gray-400 text-sm">No classes recorded yet</div>
-        ) : (
-          <>
-            <div className="grid grid-cols-4 gap-2 text-center">
-              <div className="bg-gray-50 rounded-lg p-2">
-                <div className="text-lg font-bold">{rate}%</div>
-                <div className="text-xs text-gray-500">Rate</div>
-              </div>
-              <div className="bg-green-50 rounded-lg p-2">
-                <div className="text-lg font-bold text-green-600">{s.present}</div>
-                <div className="text-xs text-gray-500">Present</div>
-              </div>
-              <div className="bg-red-50 rounded-lg p-2">
-                <div className="text-lg font-bold text-red-600">{s.absent}</div>
-                <div className="text-xs text-gray-500">Absent</div>
-              </div>
-              <div className="bg-amber-50 rounded-lg p-2">
-                <div className="text-lg font-bold text-amber-600">{s.late}</div>
-                <div className="text-xs text-gray-500">Late</div>
-              </div>
-            </div>
-
-            <div className="mt-3 divide-y text-sm">
-              {att.entries.slice(0, 5).map((e, i) => (
-                <div key={i} className="flex justify-between py-1.5">
-                  <span className="text-gray-600">
-                    {e.date} <span className="text-gray-400">{e.batch?.name}</span>
-                  </span>
-                  <span className={`capitalize ${ATT_COLOR[e.status]}`}>{e.status}</span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <div className="text-sm font-medium text-gray-600">Fees</div>
-          {fees && (
-            <div className={`text-sm font-semibold ${fees.totalDue > 0 ? "text-red-600" : "text-green-600"}`}>
-              {fees.totalDue > 0 ? `Due: ৳${fees.totalDue}` : "All paid"}
-            </div>
-          )}
-        </div>
-        {!fees ? (
-          <div className="text-gray-400 text-sm">Loading...</div>
-        ) : fees.fees.length === 0 ? (
-          <div className="text-gray-400 text-sm">No fees generated yet</div>
-        ) : (
-          <div className="divide-y text-sm">
-            {fees.fees.slice(0, 6).map((f) => (
-              <div key={f._id} className="flex items-center justify-between py-1.5">
-                <span className="text-gray-600">
-                  {f.month} <span className="text-gray-400">{f.batch?.name}</span>
-                </span>
-                <span className="flex items-center gap-2">
-                  <span className="text-gray-500">
-                    ৳{f.paid} / ৳{f.amount}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded-full text-xs capitalize ${FEE_BADGE[f.status]}`}>
-                    {f.status}
-                  </span>
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+const card = "rounded-2xl bg-white p-5 shadow";
+const STATUS_COLOR = { present: "text-green-700", absent: "text-red-700", late: "text-amber-700" };
 
 export default function ParentHome() {
-  const [children, setChildren] = useState(null);
+  const { data, notices } = useOutletContext();
+  const { t, n, taka, date, ordinal } = useLang();
+  const { logout } = useAuth();
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    api
-      .get("/students/my")
-      .then((r) => setChildren(r.data.students))
-      .catch(() => setChildren([]));
-  }, []);
+  if (!data) return <div className={card}>{t("loading")}</div>;
 
-  if (!children) return <div className="text-gray-400">Loading...</div>;
+  // Attendance
+  const { summary: s, entries } = data.attendance;
+  const attended = s.present + s.late;
+  const pct = s.total ? Math.round((attended / s.total) * 100) : 0;
+  const last = entries[0];
+  const lastLabel =
+    last &&
+    (last.date === dhakaDay(0)
+      ? t("today")
+      : last.date === dhakaDay(1)
+      ? t("yesterday")
+      : date(last.date, { day: "numeric", month: "short" }));
+
+  // Fees
+  const { totalDue, fees } = data.fees;
+  const months = [...new Set(fees.filter((f) => f.status !== "paid").map((f) => f.month))];
+  const dueLabel =
+    months.length === 1
+      ? t("feesDueMonth", { month: date(`${months[0]}-01`, { month: "long" }) })
+      : t("feesDueMonths", { n: n(months.length) });
+
+  // Latest result
+  const r = data.exams[0];
+  const graded = r && r.marks !== null;
+  const grade = graded ? gradeOf(r.percent) : null;
+
+  const notice = notices[0];
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login", { replace: true });
+  };
 
   return (
-    <div>
-      <h1 className="text-xl font-semibold mb-4">My Children</h1>
-      {children.length === 0 ? (
-        <div className="text-gray-400">
-          No children are linked to your account yet. Please contact the coaching center.
+    <>
+      <section className={card}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">{t("attendanceThisMonth")}</h2>
+          {s.total > 0 && (
+            <span className="text-2xl font-bold text-indigo-700">
+              {n(attended)}/{n(s.total)}
+            </span>
+          )}
         </div>
+        {s.total === 0 ? (
+          <p className="mt-2 text-sm text-gray-500">{t("noAttendanceYet")}</p>
+        ) : (
+          <>
+            <div
+              role="progressbar"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={t("attendanceThisMonth")}
+              className="mt-3 h-2.5 overflow-hidden rounded-full bg-indigo-50"
+            >
+              <div className="h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} />
+            </div>
+            {last && (
+              <p className="mt-3 text-sm text-gray-500">
+                {lastLabel}: <span className={`font-medium ${STATUS_COLOR[last.status]}`}>{t(last.status)}</span>
+              </p>
+            )}
+          </>
+        )}
+      </section>
+
+      {totalDue > 0 ? (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <div className="text-sm text-gray-600">{dueLabel}</div>
+          <div className="mt-1 text-3xl font-bold tracking-tight">{taka(totalDue)}</div>
+          <p className="mt-3 text-sm text-gray-600">{t("payAtCenter")}</p>
+        </section>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {children.map((c) => (
-            <ChildCard key={c._id} child={c} />
-          ))}
-        </div>
+        <section className={card}>
+          <p className="font-medium text-green-700">{t("noFeesDue")}</p>
+        </section>
       )}
-    </div>
+
+      <section className={card}>
+        <h2 className="text-lg font-semibold">{t("latestResult")}</h2>
+        {!r ? (
+          <p className="mt-2 text-sm text-gray-500">{t("noResults")}</p>
+        ) : (
+          <>
+            <div className="mt-2 flex items-baseline justify-between gap-3">
+              <span>
+                {r.name}, {r.batch?.name}
+              </span>
+              <span className="whitespace-nowrap text-lg font-bold">
+                {graded ? `${n(r.marks)}/${n(r.totalMarks)}` : t("resultAbsent")}
+              </span>
+            </div>
+            {graded && (
+              <p className="mt-1 text-sm text-gray-500">
+                {t("gradeRank", { grade, rank: r.rank ? ordinal(r.rank) : "-" })}
+              </p>
+            )}
+          </>
+        )}
+      </section>
+
+      <section className={card}>
+        <h2 className="text-lg font-semibold">{t("notice")}</h2>
+        {notice ? (
+          <>
+            <p className="mt-2 font-medium">{notice.title}</p>
+            <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm text-gray-600">{notice.body}</p>
+            <Link to="/parent/announcements" className="mt-3 inline-block text-sm font-medium text-indigo-700">
+              {t("allNotices")}
+            </Link>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-gray-500">{t("noNotices")}</p>
+        )}
+      </section>
+
+      <div className="pt-2 text-center md:col-span-2">
+        <button onClick={handleLogout} className="text-sm text-gray-500 hover:text-gray-700">
+          {t("signOut")}
+        </button>
+      </div>
+    </>
   );
 }

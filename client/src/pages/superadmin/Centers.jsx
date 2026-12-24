@@ -8,21 +8,32 @@ const BADGE = {
 };
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString() : "-");
+// Paid-until date as seen in Bangladesh time (YYYY-MM-DD for the date field)
+const paidUntil = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" }) : "");
 
 export default function Centers() {
   const [centers, setCenters] = useState([]);
   const [filter, setFilter] = useState("");
+  const [error, setError] = useState("");
 
   const load = () =>
-    api.get("/superadmin/centers", { params: { status: filter || undefined } }).then((r) => setCenters(r.data.centers));
+    api
+      .get("/superadmin/centers", { params: { status: filter || undefined } })
+      .then((r) => setCenters(r.data.centers))
+      .catch((err) => setError(err.response?.data?.message || "Could not load centers"));
 
   useEffect(() => {
     load();
   }, [filter]);
 
   const patch = async (id, body) => {
-    await api.patch(`/superadmin/centers/${id}`, body);
-    load();
+    setError("");
+    try {
+      await api.patch(`/superadmin/centers/${id}`, body);
+      load();
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not update this center");
+    }
   };
 
   const addDays = (c, days) => {
@@ -34,12 +45,24 @@ export default function Centers() {
     return base.toISOString();
   };
 
+  // The date the admin picks lasts until the end of that day, Bangladesh time
+  const setPaidUntil = (c, value) =>
+    patch(c._id, {
+      subscriptionEndsAt: value ? new Date(`${value}T23:59:59+06:00`).toISOString() : null,
+    });
+
   const activate = (c) => {
     const body = { status: "active" };
     if (!c.subscriptionEndsAt || new Date(c.subscriptionEndsAt) < new Date()) {
       body.subscriptionEndsAt = addDays(c, 30);
     }
     patch(c._id, body);
+  };
+
+  const suspend = (c) => {
+    if (window.confirm(`Suspend ${c.name}? Its users will be locked out until you reactivate it.`)) {
+      patch(c._id, { status: "suspended" });
+    }
   };
 
   return (
@@ -57,6 +80,12 @@ export default function Centers() {
           <option value="suspended">Suspended</option>
         </select>
       </div>
+
+      {error && (
+        <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </div>
+      )}
 
       <div className="bg-white rounded-xl shadow overflow-x-auto">
         <table className="w-full text-sm">
@@ -99,7 +128,15 @@ export default function Centers() {
                 <td className="p-3">
                   {c.studentCount} / {c.studentLimit ?? "∞"}
                 </td>
-                <td className="p-3">{fmt(c.subscriptionEndsAt)}</td>
+                <td className="p-3">
+                  <input
+                    type="date"
+                    aria-label={`Paid until for ${c.name}`}
+                    value={paidUntil(c.subscriptionEndsAt)}
+                    onChange={(e) => setPaidUntil(c, e.target.value)}
+                    className="border rounded px-2 py-1 text-sm"
+                  />
+                </td>
                 <td className="p-3 text-right space-x-3 whitespace-nowrap">
                   {c.status !== "active" && (
                     <button onClick={() => activate(c)} className="text-green-600 hover:underline">
@@ -114,7 +151,7 @@ export default function Centers() {
                       >
                         +30 days
                       </button>
-                      <button onClick={() => patch(c._id, { status: "suspended" })} className="text-red-600 hover:underline">
+                      <button onClick={() => suspend(c)} className="text-red-600 hover:underline">
                         Suspend
                       </button>
                     </>

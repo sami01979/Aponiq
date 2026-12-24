@@ -2,39 +2,83 @@ import { useEffect, useState } from "react";
 import api from "../../api/axios";
 import Modal from "../../components/Modal";
 
-const empty = { name: "", phone: "", password: "" };
-const input = "w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500";
+const emptyForm = { name: "", phone: "", email: "", password: "", confirm: "" };
+const field =
+  "w-full rounded-lg border border-gray-300 px-3 py-2.5 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25";
+
+function Field({ label, hint, children }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-gray-700">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-xs text-gray-500">{hint}</span>}
+    </label>
+  );
+}
 
 export default function People() {
   const [role, setRole] = useState("teacher");
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(empty);
+  const [actionError, setActionError] = useState("");
+
+  // dialog: { mode: "add" } | { mode: "edit" | "password", user }
+  const [dialog, setDialog] = useState(null);
+  const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = () =>
-    api.get("/users", { params: { role, search } }).then((r) => setUsers(r.data.users));
+    api
+      .get("/users", { params: { role, search } })
+      .then((r) => setUsers(r.data.users))
+      .catch((err) => setActionError(err.response?.data?.message || "Could not load people"));
 
   useEffect(() => {
     const t = setTimeout(load, 300);
     return () => clearTimeout(t);
   }, [role, search]);
 
-  const openModal = () => {
-    setForm(empty);
+  const open = (next, values = emptyForm) => {
+    setForm(values);
     setError("");
-    setOpen(true);
+    setDialog(next);
   };
+
+  const openAdd = () => open({ mode: "add" });
+  const openEdit = (u) => open({ mode: "edit", user: u }, { ...emptyForm, name: u.name || "", phone: u.phone || "", email: u.email || "" });
+  const openPassword = (u) => open({ mode: "password", user: u });
+
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    const isPassword = dialog.mode === "password";
+    if (isPassword && form.password !== form.confirm) {
+      setError("The two passwords do not match");
+      return;
+    }
     setSaving(true);
     try {
-      await api.post("/users", { ...form, role });
-      setOpen(false);
+      if (dialog.mode === "add") {
+        await api.post("/users", {
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim() || undefined,
+          password: form.password,
+          role,
+        });
+      } else if (dialog.mode === "edit") {
+        await api.patch(`/users/${dialog.user._id}`, {
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
+        });
+      } else {
+        await api.patch(`/users/${dialog.user._id}`, { password: form.password });
+      }
+      setDialog(null);
       load();
     } catch (err) {
       setError(err.response?.data?.message || "Failed to save");
@@ -44,21 +88,32 @@ export default function People() {
   };
 
   const toggleActive = async (u) => {
-    await api.patch(`/users/${u._id}`, { isActive: !u.isActive });
-    load();
+    setActionError("");
+    try {
+      await api.patch(`/users/${u._id}`, { isActive: !u.isActive });
+      load();
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Could not update this user");
+    }
   };
+
+  const title =
+    dialog?.mode === "add" ? `Add ${role}` : dialog?.mode === "edit" ? `Edit ${role}` : "Reset password";
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h1 className="text-xl font-semibold">People</h1>
-        <button onClick={openModal} className="bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-2xl font-semibold">People</h1>
+        <button
+          onClick={openAdd}
+          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+        >
           + Add {role}
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-3 mb-4">
-        <div className="flex rounded-lg overflow-hidden border">
+      <div className="mb-4 flex flex-wrap gap-3">
+        <div className="flex overflow-hidden rounded-lg border bg-white">
           {["teacher", "parent"].map((r) => (
             <button
               key={r}
@@ -75,40 +130,64 @@ export default function People() {
           placeholder="Search name or phone"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="border rounded-lg px-3 py-2 text-sm w-64"
+          className="w-64 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
         />
       </div>
 
-      <div className="bg-white rounded-xl shadow overflow-x-auto">
+      {actionError && (
+        <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {actionError}
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-xl bg-white shadow">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-gray-500">
             <tr>
-              <th className="p-3">Name</th>
-              <th className="p-3">Phone</th>
-              <th className="p-3">Status</th>
-              <th className="p-3"></th>
+              <th className="p-3 font-medium">Name</th>
+              <th className="p-3 font-medium">Phone</th>
+              <th className="p-3 font-medium">Status</th>
+              <th className="p-3" />
             </tr>
           </thead>
           <tbody>
             {users.map((u) => (
-              <tr key={u._id} className="border-t">
-                <td className="p-3">{u.name}</td>
+              <tr key={u._id} className="border-t border-gray-100">
+                <td className="p-3">
+                  {u.name}
+                  {u.email && <div className="text-xs text-gray-400">{u.email}</div>}
+                </td>
                 <td className="p-3">{u.phone}</td>
                 <td className="p-3">
-                  <span className={u.isActive ? "text-green-600" : "text-red-500"}>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                      u.isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+                    }`}
+                  >
                     {u.isActive ? "Active" : "Disabled"}
                   </span>
                 </td>
                 <td className="p-3 text-right">
-                  <button onClick={() => toggleActive(u)} className="text-indigo-600 hover:underline">
-                    {u.isActive ? "Disable" : "Enable"}
-                  </button>
+                  <div className="flex justify-end gap-3 whitespace-nowrap">
+                    <button onClick={() => openEdit(u)} className="font-medium text-indigo-700 hover:underline">
+                      Edit
+                    </button>
+                    <button onClick={() => openPassword(u)} className="font-medium text-indigo-700 hover:underline">
+                      Reset password
+                    </button>
+                    <button
+                      onClick={() => toggleActive(u)}
+                      className={u.isActive ? "font-medium text-red-600 hover:underline" : "font-medium text-green-700 hover:underline"}
+                    >
+                      {u.isActive ? "Disable" : "Enable"}
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
             {users.length === 0 && (
               <tr>
-                <td colSpan="4" className="p-6 text-center text-gray-400">
+                <td colSpan="4" className="p-6 text-center text-gray-500">
                   No {role}s yet
                 </td>
               </tr>
@@ -117,38 +196,76 @@ export default function People() {
         </table>
       </div>
 
-      {open && (
-        <Modal title={`Add ${role}`} onClose={() => setOpen(false)}>
+      {dialog && (
+        <Modal title={title} onClose={() => setDialog(null)}>
           <form onSubmit={submit} className="space-y-3">
-            {error && <div className="bg-red-50 text-red-600 text-sm rounded p-2">{error}</div>}
-            <input
-              className={input}
-              placeholder="Full name"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-            />
-            <input
-              className={input}
-              placeholder="Phone (login id)"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              required
-            />
-            <input
-              className={input}
-              type="password"
-              placeholder="Password (min 6)"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              minLength={6}
-              required
-            />
+            {error && (
+              <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {error}
+              </div>
+            )}
+
+            {dialog.mode === "password" ? (
+              <>
+                <p className="text-sm text-gray-600">
+                  Set a new password for <span className="font-medium text-gray-900">{dialog.user.name}</span>.
+                  They will sign in with their phone number ({dialog.user.phone}) and this password.
+                </p>
+                <Field label="New password">
+                  <input
+                    className={field}
+                    type="password"
+                    value={form.password}
+                    onChange={set("password")}
+                    minLength={6}
+                    autoComplete="new-password"
+                    required
+                  />
+                </Field>
+                <Field label="Confirm new password">
+                  <input
+                    className={field}
+                    type="password"
+                    value={form.confirm}
+                    onChange={set("confirm")}
+                    minLength={6}
+                    autoComplete="new-password"
+                    required
+                  />
+                </Field>
+              </>
+            ) : (
+              <>
+                <Field label="Full name">
+                  <input className={field} value={form.name} onChange={set("name")} required />
+                </Field>
+                <Field label="Phone (login id)">
+                  <input className={field} type="tel" value={form.phone} onChange={set("phone")} required />
+                </Field>
+                <Field label="Email (optional)">
+                  <input className={field} type="email" value={form.email} onChange={set("email")} />
+                </Field>
+                {dialog.mode === "add" && (
+                  <Field label="Password" hint="At least 6 characters.">
+                    <input
+                      className={field}
+                      type="password"
+                      value={form.password}
+                      onChange={set("password")}
+                      minLength={6}
+                      autoComplete="new-password"
+                      required
+                    />
+                  </Field>
+                )}
+              </>
+            )}
+
             <button
               disabled={saving}
-              className="w-full bg-indigo-600 text-white rounded-lg py-2 disabled:opacity-60"
+              className="w-full rounded-lg bg-indigo-600 py-2.5 font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
             >
-              {saving ? "Saving..." : "Save"}
+              {saving ? "Saving..." : dialog.mode === "password" ? "Reset password" : "Save"}
             </button>
           </form>
         </Modal>
