@@ -11,8 +11,9 @@ const router = Router();
 
 router.use(protect);
 
-router.post("/", authorize("admin", "teacher"), markAttendance);
-router.get("/", authorize("admin", "teacher"), getBatchAttendance);
-router.get("/student/:studentId", authorize("admin", "parent"), studentAttendance);
+// Student attendance is taken by teachers only. Center admins take teacher attendance.
+router.post("/", authorize("teacher"), markAttendance);
+router.get("/", authorize("teacher"), getBatchAttendance);
+router.get("/student/:studentId", authorize("parent"), studentAttendance);
 
 export default router;

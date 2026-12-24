@@ -9,13 +9,18 @@ const METHODS = ["cash", "bkash", "nagad", "bank", "other"];
 
 const statusFor = (fee) => (fee.paid >= fee.amount ? "paid" : fee.paid > 0 ? "partial" : "due");
 
-// /api/fees/generate   
-// Creates a due for every active enrollment. 
+// /api/fees/generate
+// Creates a due for every active enrollment of an active (not deactivated) student.
 export const generateFees = asyncHandler(async (req, res) => {
   const { month } = req.body;
   if (!month || !MONTH_RX.test(month)) throw new ApiError(400, "month must be YYYY-MM");
 
-  const enrollments = await Enrollment.find({ center: req.user.center, status: "active" });
+  const activeStudents = await Student.find({ center: req.user.center, isActive: true }).distinct("_id");
+  const enrollments = await Enrollment.find({
+    center: req.user.center,
+    status: "active",
+    student: { $in: activeStudents },
+  });
 
   if (enrollments.length === 0) {
     return res.json({ success: true, created: 0, skipped: 0, message: "No active enrollments" });
@@ -79,26 +84,88 @@ export const listFees = asyncHandler(async (req, res) => {
   res.json({ success: true, count: fees.length, totals, fees });
 });
 
-//  /api/fees/:id/pay  
+//  /api/fees/:id/pay
+// One atomic update: the payment is added only when the new total does not pass the fee amount.
+// Two payments at the same instant can never overpay a fee.
 export const recordPayment = asyncHandler(async (req, res) => {
-  const { amount, method = "cash", note } = req.body;
+  const { method = "cash", note } = req.body;
+  const amount = Math.round(Number(req.body.amount) * 100) / 100;
 
   if (!Number.isFinite(amount) || amount <= 0) throw new ApiError(400, "amount must be a positive number");
   if (!METHODS.includes(method)) throw new ApiError(400, `method must be one of: ${METHODS.join(", ")}`);
 
-  const fee = await Fee.findOne({ _id: req.params.id, center: req.user.center });
-  if (!fee) throw new ApiError(404, "Fee not found");
+  const fee = await Fee.findOneAndUpdate(
+    {
+      _id: req.params.id,
+      center: req.user.center,
+      $expr: { $lte: [{ $add: ["$paid", amount] }, "$amount"] },
+    },
+    {
+      $inc: { paid: amount },
+      $push: { payments: { amount, method, note, receivedBy: req.user._id } },
+    },
+    { new: true }
+  );
 
-  const remaining = fee.amount - fee.paid;
-  if (remaining <= 0) throw new ApiError(400, "This fee is already fully paid");
-  if (amount > remaining) throw new ApiError(400, `Amount exceeds remaining due (${remaining})`);
+  if (!fee) {
+    const existing = await Fee.findOne({ _id: req.params.id, center: req.user.center }).select("amount paid");
+    if (!existing) throw new ApiError(404, "Fee not found");
+    const remaining = existing.amount - existing.paid;
+    if (remaining <= 0) throw new ApiError(400, "This fee is already fully paid");
+    throw new ApiError(400, `Amount exceeds remaining due (${remaining})`);
+  }
 
-  fee.payments.push({ amount, method, note, receivedBy: req.user._id });
-  fee.paid += amount;
-  fee.status = statusFor(fee);
+  // Status is derived from paid. Only write it if no other payment changed "paid" since (keeps it correct).
+  const status = statusFor(fee);
+  if (fee.status !== status) {
+    await Fee.updateOne({ _id: fee._id, paid: fee.paid }, { $set: { status } });
+    fee.status = status;
+  }
 
-  await fee.save();
   res.json({ success: true, fee });
+});
+
+//  /api/fees/:id/receipt?payment=INDEX  (INDEX defaults to the last payment)
+export const getReceipt = asyncHandler(async (req, res) => {
+  const fee = await Fee.findOne({ _id: req.params.id, center: req.user.center })
+    .populate("student", "studentId name")
+    .populate("batch", "name subject")
+    .populate("payments.receivedBy", "name")
+    .populate("center", "name phone address");
+
+  if (!fee) throw new ApiError(404, "Fee not found");
+  if (fee.payments.length === 0) throw new ApiError(400, "This fee has no payments yet");
+
+  const raw = req.query.payment;
+  const index = raw === undefined || raw === "" ? fee.payments.length - 1 : Number(raw);
+  if (!Number.isInteger(index) || index < 0 || index >= fee.payments.length) {
+    throw new ApiError(400, "Invalid payment");
+  }
+  const payment = fee.payments[index];
+
+  res.json({
+    success: true,
+    receipt: {
+      number: `RCPT-${String(fee._id).slice(-6).toUpperCase()}-${index + 1}`,
+      center: fee.center,
+      student: fee.student,
+      batch: fee.batch,
+      month: fee.month,
+      payment: {
+        amount: payment.amount,
+        method: payment.method,
+        note: payment.note || "",
+        paidAt: payment.paidAt,
+        receivedBy: payment.receivedBy?.name || null,
+      },
+      fee: {
+        amount: fee.amount,
+        paid: fee.paid,
+        due: fee.amount - fee.paid,
+        status: fee.status,
+      },
+    },
+  });
 });
 
 //  /api/fees/student/:studentId

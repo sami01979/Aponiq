@@ -4,6 +4,7 @@ import Enrollment from "../models/Enrollment.js";
 import Student from "../models/Student.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { activeStudentIds } from "../utils/roster.js";
 
 const DATE_RX = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = ["present", "absent", "late"];
@@ -12,7 +13,7 @@ const STATUSES = ["present", "absent", "late"];
 const loadBatch = async (req, batchId) => {
   const batch = await Batch.findOne({ _id: batchId, center: req.user.center });
   if (!batch) throw new ApiError(404, "Batch not found");
-  if (req.user.role === "teacher" && String(batch.teacher) !== String(req.user._id)) {
+  if (req.user.role === "teacher" && !batch.hasTeacher(req.user._id)) {
     throw new ApiError(403, "This is not your batch");
   }
   return batch;
@@ -30,8 +31,8 @@ export const markAttendance = asyncHandler(async (req, res) => {
 
   const batch = await loadBatch(req, batchId);
 
-  const enrolled = await Enrollment.find({ batch: batch._id, status: "active" }).select("student");
-  const allowed = new Set(enrolled.map((e) => String(e.student)));
+  const allowed = new Set((await activeStudentIds(req.user.center, batch._id)).map(String));
+
 
   const seen = new Set();
   for (const r of records) {
@@ -69,19 +70,26 @@ export const getBatchAttendance = asyncHandler(async (req, res) => {
 
   const batch = await loadBatch(req, batchId);
 
-  const roster = await Enrollment.find({ batch: batch._id, status: "active" })
+  const activeIds = await activeStudentIds(req.user.center, batch._id);
+  const roster = await Enrollment.find({ batch: batch._id, status: "active", student: { $in: activeIds } })
     .populate("student", "studentId name")
-    .sort({ joinedAt: 1 });
+    .sort({ roll: 1, joinedAt: 1 });
 
   const attendance = await Attendance.findOne({ batch: batch._id, date });
 
   res.json({
     success: true,
-    roster: roster.map((e) => e.student),
+    roster: roster
+      .filter((e) => e.student)
+      .map((e) => ({
+        _id: e.student._id,
+        studentId: e.student.studentId,
+        name: e.student.name,
+        roll: e.roll ?? null,
+      })),
     attendance: attendance || null,
   });
 });
-
 
 export const studentAttendance = asyncHandler(async (req, res) => {
   const student = await Student.findOne({ _id: req.params.studentId, center: req.user.center });

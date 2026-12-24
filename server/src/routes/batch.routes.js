@@ -4,6 +4,7 @@ import {
   listBatches,
   getBatch,
   updateBatch,
+  saveSlots,
   enrollStudent,
   batchStudents,
   updateEnrollment,
@@ -15,6 +16,7 @@ const router = Router();
 
 router.use(protect);
 
+// Must come before "/:id"
 router.patch("/enrollments/:id", authorize("admin"), updateEnrollment);
 
 router.route("/").post(authorize("admin"), createBatch).get(authorize("admin", "teacher"), listBatches);
@@ -24,6 +26,7 @@ router
   .get(authorize("admin", "teacher"), getBatch)
   .patch(authorize("admin"), updateBatch);
 
+router.put("/:id/slots", authorize("admin"), saveSlots);
 router.post("/:id/enroll", authorize("admin"), enrollStudent);
 router.get("/:id/students", authorize("admin", "teacher"), batchStudents);
 

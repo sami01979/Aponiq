@@ -5,6 +5,7 @@ import {
   myChildren,
   getStudent,
   updateStudent,
+  deleteStudent,
   studentUsage,
 } from "../controllers/student.controller.js";
 import { protect } from "../middleware/auth.js";
@@ -18,11 +19,12 @@ router.use(protect);
 router.get("/my", authorize("parent"), myChildren);
 router.get("/usage", authorize("admin"), studentUsage);
 
-router.route("/").post(authorize("admin"), createStudent).get(authorize("admin", "teacher"), listStudents);
+router.route("/").post(authorize("admin"), createStudent).get(authorize("admin"), listStudents);
 
 router
   .route("/:id")
-  .get(authorize("admin", "teacher"), getStudent)
-  .patch(authorize("admin"), updateStudent);
+  .get(authorize("admin"), getStudent)
+  .patch(authorize("admin"), updateStudent)
+  .delete(authorize("admin"), deleteStudent);
 
 export default router;

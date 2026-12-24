@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { generateFees, listFees, recordPayment, studentFees } from "../controllers/fee.controller.js";
+import { generateFees, getReceipt, listFees, recordPayment, studentFees } from "../controllers/fee.controller.js";
 import { protect } from "../middleware/auth.js";
 import { authorize } from "../middleware/role.js";
 
@@ -12,5 +12,6 @@ router.get("/student/:studentId", authorize("admin", "parent"), studentFees);
 router.post("/generate", authorize("admin"), generateFees);
 router.get("/", authorize("admin"), listFees);
 router.post("/:id/pay", authorize("admin"), recordPayment);
+router.get("/:id/receipt", authorize("admin"), getReceipt);
 
 export default router;

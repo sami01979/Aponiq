@@ -5,16 +5,19 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { signToken, setAuthCookie } from "../utils/generateToken.js";
 import { assertCenterAccess } from "../utils/centerAccess.js";
 
-const publicUser = (u) => ({
+const publicUser = (u, centerName) => ({
   id: u._id,
   center: u.center,
+  centerName,
   name: u.name,
   phone: u.phone,
   email: u.email,
   role: u.role,
 });
 
-// /api/auth/register-center
+const centerNameOf = async (u) =>
+  u.center ? (await Center.findById(u.center).select("name"))?.name : undefined;
+
 // POST /api/auth/register-center
 export const registerCenter = asyncHandler(async (req, res) => {
   const { centerName, name, phone, password } = req.body;
@@ -23,10 +26,24 @@ export const registerCenter = asyncHandler(async (req, res) => {
     throw new ApiError(400, "centerName, name, phone and password are required");
   }
   if (password.length < 6) throw new ApiError(400, "Password must be at least 6 characters");
-  if (await User.findOne({ phone })) throw new ApiError(409, "Phone already registered");
+  const cleanPhone = String(phone).trim();
+  if (await User.findOne({ phone: cleanPhone })) throw new ApiError(409, "Phone already registered");
 
-  const center = await Center.create({ name: centerName, phone }); // status: pending
-  await User.create({ center: center._id, name, phone, password, role: "admin" });
+  const center = await Center.create({ name: String(centerName).trim(), phone: cleanPhone }); // status: pending
+  try {
+    await User.create({
+      center: center._id,
+      name: String(name).trim(),
+      phone: cleanPhone,
+      password,
+      role: "admin",
+    });
+  } catch (err) {
+    // Do not leave a pending center with no admin behind
+    await Center.deleteOne({ _id: center._id });
+    if (err.code === 11000) throw new ApiError(409, "Phone already registered");
+    throw err;
+  }
 
   res.status(201).json({
     success: true,
@@ -43,20 +60,20 @@ export const login = asyncHandler(async (req, res) => {
   if (!user || !(await user.matchPassword(password))) {
     throw new ApiError(401, "Wrong phone or password");
   }
-  if (!user.isActive) throw new ApiError(403, "Account is disabled");
+  if (!user.isActive) throw new ApiError(403, "Account is disabled", "SESSION_ENDED");
   await assertCenterAccess(user);
 
   setAuthCookie(res, signToken(user._id));
-  res.json({ success: true, user: publicUser(user) });
+  res.json({ success: true, user: publicUser(user, await centerNameOf(user)) });
 });
 
-///api/auth/logout
+// POST /api/auth/logout
 export const logout = (req, res) => {
   res.clearCookie("token");
   res.json({ success: true, message: "Logged out" });
 };
 
-// /api/auth/me
-export const me = (req, res) => {
-  res.json({ success: true, user: publicUser(req.user) });
-};
+// GET /api/auth/me
+export const me = asyncHandler(async (req, res) => {
+  res.json({ success: true, user: publicUser(req.user, await centerNameOf(req.user)) });
+});

@@ -1,3 +1,5 @@
+import path from "path";
+import { fileURLToPath } from "url";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -11,12 +13,17 @@ import userRoutes from "./routes/user.routes.js";
 import studentRoutes from "./routes/student.routes.js";
 import batchRoutes from "./routes/batch.routes.js";
 import attendanceRoutes from "./routes/attendance.routes.js";
+import teacherAttendanceRoutes from "./routes/teacherAttendance.routes.js";
 import feeRoutes from "./routes/fee.routes.js";
+import announcementRoutes from "./routes/announcement.routes.js";
+import examRoutes from "./routes/exam.routes.js";
 import superadminRoutes from "./routes/superadmin.routes.js";
+import dashboardRoutes from "./routes/dashboard.routes.js";
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
-// Needed when deployed behind a proxy so rate limits use the real client IP
+// Behind Render's proxy, so rate limits and secure cookies see the real client
 if (env.nodeEnv === "production") app.set("trust proxy", 1);
 
 app.use(helmet());
@@ -36,8 +43,19 @@ app.use("/api/users", userRoutes);
 app.use("/api/students", studentRoutes);
 app.use("/api/batches", batchRoutes);
 app.use("/api/attendance", attendanceRoutes);
+app.use("/api/teacher-attendance", teacherAttendanceRoutes);
 app.use("/api/fees", feeRoutes);
+app.use("/api/announcements", announcementRoutes);
+app.use("/api/exams", examRoutes);
 app.use("/api/superadmin", superadminRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+
+// In production, serve the built React app (anything that isn't /api)
+if (env.nodeEnv === "production") {
+  const clientDist = path.resolve(__dirname, "../../client/dist");
+  app.use(express.static(clientDist));
+  app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(clientDist, "index.html")));
+}
 
 app.use(notFound);
 app.use(errorHandler);
