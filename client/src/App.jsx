@@ -1,10 +1,10 @@
-import { Navigate, Route, Routes } from "react-router-dom";
-import { useAuth, roleHome } from "./context/AuthContext";
+import { Route, Routes } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import DashboardLayout from "./layouts/DashboardLayout";
 import ParentLayout from "./layouts/ParentLayout";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
+import Landing from "./pages/Landing";
 import AdminHome from "./pages/admin/AdminHome";
 import Students from "./pages/admin/Students";
 import StudentDetail from "./pages/admin/StudentDetail";
@@ -13,6 +13,9 @@ import Batches from "./pages/admin/Batches";
 import BatchDetail from "./pages/admin/BatchDetail";
 import Fees from "./pages/admin/Fees";
 import Announcements from "./pages/admin/Announcements";
+import Messages from "./pages/admin/Messages";
+import Reports from "./pages/admin/Reports";
+import Settings from "./pages/admin/Settings";
 import Attendance from "./pages/shared/Attendance";
 import TeacherAttendance from "./pages/admin/TeacherAttendance";
 import Exams from "./pages/shared/Exams";
@@ -23,12 +26,12 @@ import ParentAttendance from "./pages/parent/ParentAttendance";
 import ParentFees from "./pages/parent/ParentFees";
 import ParentResults from "./pages/parent/ParentResults";
 import ParentNotices from "./pages/parent/ParentNotices";
+import ParentMessages from "./pages/parent/ParentMessages";
+import NotFound from "./pages/NotFound";
 import Centers from "./pages/superadmin/Centers";
 
 function RootRedirect() {
-  const { user, loading } = useAuth();
-  if (loading) return null;
-  return <Navigate to={user ? roleHome(user.role) : "/login"} replace />;
+  return <Landing />;
 }
 
 const portal = (role, children) => (
@@ -64,6 +67,9 @@ export default function App() {
           <Route path="exams" element={<Exams />} />
           <Route path="fees" element={<Fees />} />
           <Route path="announcements" element={<Announcements />} />
+          <Route path="messages" element={<Messages />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="settings" element={<Settings />} />
         </>
       )}
 
@@ -92,11 +98,12 @@ export default function App() {
         <Route path="fees" element={<ParentFees />} />
         <Route path="results" element={<ParentResults />} />
         <Route path="announcements" element={<ParentNotices />} />
+        <Route path="messages" element={<ParentMessages />} />
       </Route>
 
       {portal("superadmin", <Route index element={<Centers />} />)}
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

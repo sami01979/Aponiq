@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Award, CalendarCheck, House, Wallet } from "lucide-react";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Award, Bell, CalendarCheck, House, MessageCircle, Wallet } from "lucide-react";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import { LangProvider, useLang } from "../context/LangContext";
 import { dhakaDay } from "../utils/date";
+import useUnreadMessages from "../hooks/useUnreadMessages";
 
 const TABS = [
   { to: "/parent", key: "tabHome", icon: House, end: true },
   { to: "/parent/attendance", key: "tabAttendance", icon: CalendarCheck },
+  { to: "/parent/messages", key: "tabMessages", icon: MessageCircle },
   { to: "/parent/fees", key: "tabFees", icon: Wallet },
   { to: "/parent/results", key: "tabResults", icon: Award },
 ];
@@ -17,9 +19,10 @@ const card = "rounded-2xl bg-white p-5 shadow";
 const wide = `${card} md:col-span-2`;
 
 function Shell() {
-  const { lang, setLang, t, time } = useLang();
+  const { lang, setLang, t, n, time } = useLang();
   const { logout } = useAuth();
   const navigate = useNavigate();
+  const unread = useUnreadMessages(true);
 
   const [children, setChildren] = useState(null);
   const [childId, setChildId] = useState("");
@@ -92,7 +95,7 @@ function Shell() {
     <div className="min-h-screen bg-gray-50">
       <header className="bg-indigo-600 text-white">
         <div className="mx-auto max-w-5xl px-5 pb-14 pt-5">
-          <div className="flex items-center">
+          <div className="flex items-center gap-2">
             <span className="text-2xl font-bold tracking-tight">Aponiq</span>
 
             {hasChildren && (
@@ -103,7 +106,7 @@ function Shell() {
                     to={to}
                     end={end}
                     className={({ isActive }) =>
-                      `rounded-full px-4 py-1.5 text-sm font-medium ${
+                      `rounded-full px-3.5 py-1.5 text-sm font-medium ${
                         isActive ? "bg-white text-indigo-700" : "text-white/85 hover:bg-white/10"
                       }`
                     }
@@ -114,22 +117,37 @@ function Shell() {
               </nav>
             )}
 
-            <div role="group" aria-label="Language" className="ml-auto flex rounded-full bg-white/20 p-1 text-sm">
-              {[
-                ["bn", "বাংলা"],
-                ["en", "EN"],
-              ].map(([code, label]) => (
-                <button
-                  key={code}
-                  onClick={() => setLang(code)}
-                  aria-pressed={lang === code}
-                  className={`rounded-full px-3 py-1 ${
-                    lang === code ? "bg-white font-semibold text-indigo-700" : "text-white/80"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="ml-auto flex items-center gap-2">
+              <Link
+                to="/parent/messages"
+                aria-label={unread > 0 ? `${t("newMessageFromCenter")} (${n(unread)})` : t("tabMessages")}
+                className="relative grid size-10 place-items-center rounded-full hover:bg-white/10"
+              >
+                <Bell size={20} strokeWidth={1.9} />
+                {unread > 0 && (
+                  <span className="absolute right-0.5 top-0.5 grid min-w-[1.15rem] place-items-center rounded-full bg-chalk px-1 py-0.5 text-[11px] font-bold leading-none text-indigo-950 ring-2 ring-indigo-600">
+                    {n(unread > 9 ? "9+" : unread)}
+                  </span>
+                )}
+              </Link>
+
+              <div role="group" aria-label="Language" className="flex rounded-full bg-white/20 p-1 text-sm">
+                {[
+                  ["bn", "বাংলা"],
+                  ["en", "EN"],
+                ].map(([code, label]) => (
+                  <button
+                    key={code}
+                    onClick={() => setLang(code)}
+                    aria-pressed={lang === code}
+                    className={`rounded-full px-3 py-1 ${
+                      lang === code ? "bg-white font-semibold text-indigo-700" : "text-white/80"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -159,6 +177,24 @@ function Shell() {
       </header>
 
       <main className="mx-auto -mt-9 max-w-5xl px-4 pb-28 md:pb-10">
+        {unread > 0 && (
+          <Link
+            to="/parent/messages"
+            className="fade-in mb-4 flex items-center justify-between gap-3 rounded-2xl bg-amber-50 px-4 py-3 shadow ring-1 ring-amber-200 hover:bg-amber-100"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-400 text-indigo-950">
+                <MessageCircle size={18} />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold text-amber-950">{t("newMessageFromCenter")}</span>
+                <span className="block text-xs text-amber-800">{t("newMessageHint")}</span>
+              </span>
+            </span>
+            <span className="shrink-0 rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold text-white">{n(unread)}</span>
+          </Link>
+        )}
+
         <div className="grid gap-4 md:grid-cols-2">
           {children === null ? (
             <div className={wide}>{t("loading")}</div>
@@ -179,19 +215,26 @@ function Shell() {
 
       {hasChildren && (
         <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
-          <div className="mx-auto grid max-w-lg grid-cols-4">
+          <div className="mx-auto grid max-w-lg grid-cols-5">
             {TABS.map(({ to, key, icon: Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  `flex flex-col items-center gap-0.5 py-2.5 text-xs ${
+                  `relative flex flex-col items-center gap-0.5 py-2.5 text-[11px] ${
                     isActive ? "font-bold text-indigo-700" : "text-gray-500"
                   }`
                 }
               >
-                <Icon size={22} strokeWidth={1.75} />
+                <span className="relative">
+                  <Icon size={22} strokeWidth={1.75} />
+                  {to === "/parent/messages" && unread > 0 && (
+                    <span className="absolute -right-2.5 -top-1.5 grid min-w-[1.05rem] place-items-center rounded-full bg-red-600 px-1 py-0.5 text-[10px] font-bold leading-none text-white">
+                      {n(unread > 9 ? "9+" : unread)}
+                    </span>
+                  )}
+                </span>
                 {t(key)}
               </NavLink>
             ))}

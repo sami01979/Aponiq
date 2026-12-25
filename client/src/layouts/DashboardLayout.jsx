@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
+  BarChart3,
   Building2,
   CalendarCheck,
   ClipboardList,
@@ -10,6 +11,8 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  MessageCircle,
+  Settings as SettingsIcon,
   UserCheck,
   Users,
   Wallet,
@@ -17,6 +20,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import Logo from "../components/Logo";
+import useUnreadMessages from "../hooks/useUnreadMessages";
 
 const NAV = {
   admin: [
@@ -28,6 +32,9 @@ const NAV = {
     { to: "/admin/exams", label: "Exams", icon: ClipboardList },
     { to: "/admin/fees", label: "Fees", icon: Wallet },
     { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
+    { to: "/admin/messages", label: "Messages", icon: MessageCircle, badge: true },
+    { to: "/admin/reports", label: "Reports", icon: BarChart3 },
+    { to: "/admin/settings", label: "Settings", icon: SettingsIcon },
   ],
   teacher: [
     { to: "/teacher", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -46,7 +53,7 @@ const ROLE_LABEL = {
   superadmin: "Platform owner",
 };
 
-function SidebarContent({ user, onNavigate, onLogout }) {
+function SidebarContent({ user, onNavigate, onLogout, unread = 0 }) {
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 py-6">
@@ -54,7 +61,7 @@ function SidebarContent({ user, onNavigate, onLogout }) {
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3">
-        {NAV[user.role].map(({ to, label, icon: Icon, end }) => (
+        {NAV[user.role].map(({ to, label, icon: Icon, end, badge }) => (
           <NavLink
             key={to}
             to={to}
@@ -67,7 +74,12 @@ function SidebarContent({ user, onNavigate, onLogout }) {
             }
           >
             <Icon size={18} strokeWidth={1.75} />
-            {label}
+            <span className="flex-1">{label}</span>
+            {badge && unread > 0 && (
+              <span className="rounded-full bg-chalk px-2 py-0.5 text-[11px] font-bold leading-none text-indigo-950">
+                {unread > 9 ? "9+" : unread}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>
@@ -88,6 +100,7 @@ export default function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const unread = useUnreadMessages(user?.role === "admin");
 
   useEffect(() => {
     if (!open) return;
@@ -104,7 +117,7 @@ export default function DashboardLayout() {
   return (
     <div className="min-h-screen md:grid md:grid-cols-[15.5rem_1fr]">
       <aside className="sticky top-0 hidden h-screen bg-indigo-900 md:block">
-        <SidebarContent user={user} onLogout={handleLogout} />
+        <SidebarContent user={user} onLogout={handleLogout} unread={unread} />
       </aside>
 
       <header className="sticky top-0 z-30 flex items-center justify-between bg-indigo-900 px-4 py-3 md:hidden">
@@ -125,7 +138,7 @@ export default function DashboardLayout() {
             >
               <X size={22} />
             </button>
-            <SidebarContent user={user} onNavigate={() => setOpen(false)} onLogout={handleLogout} />
+            <SidebarContent user={user} onNavigate={() => setOpen(false)} onLogout={handleLogout} unread={unread} />
           </aside>
         </div>
       )}

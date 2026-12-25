@@ -39,8 +39,15 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  // Reload the signed-in user after a profile change
+  const refresh = async () => {
+    const res = await api.get("/auth/me");
+    setUser(res.data.user);
+    return res.data.user;
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, notice, clearNotice: () => setNotice("") }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refresh, notice, clearNotice: () => setNotice("") }}>
       {children}
     </AuthContext.Provider>
   );

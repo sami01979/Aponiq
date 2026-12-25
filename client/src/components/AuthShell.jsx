@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import Logo from "./Logo";
 
 export default function AuthShell({ title, subtitle, children, footer }) {
@@ -19,6 +20,9 @@ export default function AuthShell({ title, subtitle, children, footer }) {
 
       <main className="flex min-h-screen items-center justify-center p-6 lg:min-h-0">
         <div className="w-full max-w-sm">
+          <Link to="/" className="mb-6 inline-flex items-center text-sm font-medium text-gray-500 hover:text-indigo-700 lg:hidden">
+            Back to home
+          </Link>
           <div className="mb-8 lg:hidden">
             <Logo dark />
           </div>

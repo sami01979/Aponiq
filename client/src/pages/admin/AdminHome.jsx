@@ -91,12 +91,75 @@ function WeekChart({ days }) {
   );
 }
 
+function AttendanceChart({ days }) {
+  const hasData = days.some((d) => d.marked > 0);
+
+  if (!hasData) {
+    return (
+      <div className="grid h-32 place-items-center rounded-xl border border-dashed border-gray-200">
+        <p className="text-sm text-gray-500">No student attendance was taken in the last 7 days.</p>
+      </div>
+    );
+  }
+
+  const summary = days
+    .filter((d) => d.marked > 0)
+    .map((d) => `${dayLabel(d.date)} ${d.percent}% (${d.present} of ${d.marked})`)
+    .join(", ");
+
+  return (
+    <div role="img" aria-label={`Student attendance over the last 7 days: ${summary}`}>
+      <div className="flex h-32 items-end gap-2 sm:gap-3">
+        {days.map((d, i) => (
+          <div
+            key={d.date}
+            title={
+              d.marked > 0
+                ? `${dayLabel(d.date)}: ${d.percent}% (${d.present} of ${d.marked} present)`
+                : `${dayLabel(d.date)}: attendance not taken`
+            }
+            className="flex h-full flex-1 flex-col justify-end"
+          >
+            {d.marked > 0 ? (
+              <div
+                className={`w-full rounded-t-lg ${
+                  i === days.length - 1 ? "bg-chalk" : "bg-emerald-500/80 hover:bg-emerald-500"
+                }`}
+                style={{ height: `${Math.max(d.percent, 3)}%` }}
+              />
+            ) : (
+              <div className="h-1 w-full rounded-full bg-gray-200" />
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex gap-2 sm:gap-3">
+        {days.map((d, i) => (
+          <div
+            key={d.date}
+            className={`flex-1 text-center text-xs ${i === days.length - 1 ? "font-semibold text-gray-900" : "text-gray-500"}`}
+          >
+            {dayLabel(d.date)}
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex gap-2 sm:gap-3">
+        {days.map((d) => (
+          <div key={d.date} className="flex-1 text-center text-[11px] text-gray-400">
+            {d.marked > 0 ? `${d.percent}%` : "-"}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function CallChip({ phone }) {
   if (!phone) return <span className="text-xs text-gray-400">No phone</span>;
   return (
     <a
       href={`tel:${phone}`}
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+      className="inline-flex w-20 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
     >
       <Phone size={12} /> Call
     </a>
@@ -156,7 +219,10 @@ export default function AdminHome() {
         <div>
           <p className="text-sm font-medium text-indigo-700">{dateLabel}</p>
           <h1 className="mt-0.5 text-3xl font-bold tracking-tight">Welcome back{user?.name ? `, ${user.name.split(" ")[0]}` : ""}</h1>
-          <p className="mt-1 text-gray-500">Fees, students and teachers at a glance.</p>
+          <div className="mt-2 flex items-center gap-2">
+            <span className="h-4 w-1 rounded-full bg-chalk" aria-hidden="true" />
+            <p className="text-sm text-gray-600">Fees, students and teachers at a glance.</p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
@@ -326,6 +392,21 @@ export default function AdminHome() {
         </section>
       </div>
 
+      {/* Attendance chart */}
+      <section className="mt-4 rounded-xl bg-white p-5 shadow">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">Student attendance, last 7 days</h2>
+          {d && students.percent !== null && (
+            <span className="text-sm text-gray-500">Today {students.percent}% present</span>
+          )}
+        </div>
+        {d ? (
+          <AttendanceChart days={d.last7Attendance || []} />
+        ) : (
+          <div className="h-32 animate-pulse rounded-lg bg-gray-100" />
+        )}
+      </section>
+
       {/* Today's classes + overdue fees */}
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.3fr]">
         <section className="rounded-xl bg-white p-5 shadow">
@@ -390,14 +471,18 @@ export default function AdminHome() {
                 {d.overdue.items.map((f) => (
                   <li
                     key={f.feeId}
-                    className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-3 text-sm sm:grid-cols-[1.2fr_1.4fr_6rem_auto]"
+                    className="flex items-center justify-between gap-4 py-3 text-sm"
                   >
-                    <span className="font-medium">{f.name}</span>
-                    <span className="text-gray-500">
-                      {f.batch}, {monthName(f.month)}
-                    </span>
-                    <span className="font-semibold sm:text-right">{taka(f.remaining)}</span>
-                    <CallChip phone={f.phone} />
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{f.name}</p>
+                      <p className="mt-0.5 text-xs text-gray-500">
+                        {f.batch}, {monthName(f.month)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <span className="font-semibold">{taka(f.remaining)}</span>
+                      <CallChip phone={f.phone} />
+                    </div>
                   </li>
                 ))}
               </ul>

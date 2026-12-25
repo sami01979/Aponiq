@@ -67,6 +67,61 @@
   }
 }
 
+/* Landing page 3D scene */
+.landing-perspective {
+  perspective: 1400px;
+}
+.landing-3d {
+  transform-style: preserve-3d;
+}
+.landing-board {
+  transform: rotateX(var(--rx, 7deg)) rotateY(var(--ry, -14deg));
+  transition: transform 300ms ease-out;
+  transform-style: preserve-3d;
+}
+@keyframes landing-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, var(--z, 40px));
+  }
+  50% {
+    transform: translate3d(0, -12px, var(--z, 40px));
+  }
+}
+.landing-float {
+  animation: landing-float 6s ease-in-out infinite;
+  transform: translate3d(0, 0, var(--z, 40px));
+}
+.landing-float-delay-1 {
+  animation-delay: -2s;
+}
+.landing-float-delay-2 {
+  animation-delay: -4s;
+}
+@keyframes landing-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.landing-ring {
+  animation: landing-spin 40s linear infinite;
+}
+/* Phones: a flatter tilt keeps the board fully inside the screen */
+@media (max-width: 639px) {
+  .landing-board {
+    transform: rotateX(3deg) rotateY(-7deg) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-float,
+  .landing-ring {
+    animation: none;
+  }
+  .landing-board {
+    transform: none;
+  }
+}
+
 /* Panels: hairline border instead of the generic grey drop shadow */
 .shadow {
   box-shadow: 0 0 0 1px var(--color-gray-200), 0 1px 2px rgb(20 32 27 / 0.04) !important;
@@ -128,6 +183,14 @@ html:lang(bn) h1,
 html:lang(bn) h2 {
   line-height: 1.4 !important;
 }
+html:lang(bn) .landing-board * {
+  line-height: 1.35 !important;
+}
+html:lang(bn) .landing-board,
+html:lang(bn) .landing-float,
+html:lang(bn) .landing-ring {
+  line-height: normal !important;
+}
 
 /* Fee receipt: print only the receipt itself */
 @media print {
@@ -148,6 +211,21 @@ html:lang(bn) h2 {
     background: white;
   }
   .receipt-no-print {
+    display: none !important;
+  }
+  /* Reports page: print only the report body */
+  .print-area,
+  .print-area * {
+    visibility: visible !important;
+  }
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: white;
+  }
+  .print-hide {
     display: none !important;
   }
 }

@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
+import { Download } from "lucide-react";
 import api from "../../api/axios";
 import Modal from "../../components/Modal";
 import FeeReceipt from "../../components/FeeReceipt";
+import Pagination from "../../components/Pagination";
 import { dhakaDay } from "../../utils/date";
+import { downloadCsv } from "../../utils/csv";
+
+const PAGE_SIZE = 20;
 
 const currentMonth = () => dhakaDay().slice(0, 7);
 
@@ -29,8 +34,12 @@ export default function Fees() {
   const [batches, setBatches] = useState([]);
   const [fees, setFees] = useState([]);
   const [totals, setTotals] = useState({ billed: 0, collected: 0, outstanding: 0 });
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [notice, setNotice] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   // payment modal
   const [payFee, setPayFee] = useState(null);
@@ -41,13 +50,54 @@ export default function Fees() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const params = (p) => ({
+    month,
+    status: status || undefined,
+    batchId: batchId || undefined,
+    page: p,
+    limit: PAGE_SIZE,
+  });
+
   const load = () =>
-    api
-      .get("/fees", { params: { month, status: status || undefined, batchId: batchId || undefined } })
-      .then((r) => {
-        setFees(r.data.fees);
-        setTotals(r.data.totals);
-      });
+    api.get("/fees", { params: params(page) }).then((r) => {
+      setFees(r.data.fees);
+      setTotals(r.data.totals);
+      setPages(r.data.pages || 1);
+      setTotal(r.data.total || 0);
+    });
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const all = [];
+      let p = 1;
+      let count = 1;
+      while (p <= count) {
+        const r = await api.get("/fees", { params: { ...params(p), limit: 500 } });
+        all.push(...r.data.fees);
+        count = r.data.pages || 1;
+        p += 1;
+      }
+      downloadCsv(
+        `aponiq-fees-${month}.csv`,
+        ["Student", "Student ID", "Batch", "Month", "Amount", "Paid", "Due", "Status"],
+        all.map((f) => [
+          f.student?.name || "",
+          f.student?.studentId || "",
+          f.batch?.name || "",
+          f.month,
+          f.amount,
+          f.paid,
+          f.amount - f.paid,
+          f.status,
+        ])
+      );
+    } catch {
+      setNotice("Could not export the fees. Try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     api.get("/batches").then((r) => setBatches(r.data.batches));
@@ -55,7 +105,7 @@ export default function Fees() {
 
   useEffect(() => {
     if (month) load();
-  }, [month, status, batchId]);
+  }, [month, status, batchId, page]);
 
   const generate = async () => {
     setNotice("");
@@ -105,13 +155,22 @@ export default function Fees() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h1 className="text-xl font-semibold">Fees</h1>
-        <button
-          onClick={generate}
-          disabled={generating || !month}
-          className="bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm disabled:opacity-60"
-        >
-          {generating ? "Generating..." : `Generate dues for ${month}`}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={exportCsv}
+            disabled={exporting}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-60"
+          >
+            <Download size={15} /> {exporting ? "Exporting..." : "Export CSV"}
+          </button>
+          <button
+            onClick={generate}
+            disabled={generating || !month}
+            className="bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm disabled:opacity-60"
+          >
+            {generating ? "Generating..." : `Generate dues for ${month}`}
+          </button>
+        </div>
       </div>
 
       {notice && <div className="bg-indigo-50 text-indigo-700 text-sm rounded-lg p-3 mb-4">{notice}</div>}
@@ -126,12 +185,18 @@ export default function Fees() {
         <input
           type="month"
           value={month}
-          onChange={(e) => setMonth(e.target.value)}
+          onChange={(e) => {
+            setMonth(e.target.value);
+            setPage(1);
+          }}
           className="border rounded-lg px-3 py-2 text-sm"
         />
         <select
           value={status}
-          onChange={(e) => setStatus(e.target.value)}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
           className="border rounded-lg px-3 py-2 text-sm"
         >
           <option value="">All statuses</option>
@@ -141,7 +206,10 @@ export default function Fees() {
         </select>
         <select
           value={batchId}
-          onChange={(e) => setBatchId(e.target.value)}
+          onChange={(e) => {
+            setBatchId(e.target.value);
+            setPage(1);
+          }}
           className="border rounded-lg px-3 py-2 text-sm"
         >
           <option value="">All batches</option>
@@ -197,6 +265,16 @@ export default function Fees() {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        page={page}
+        pages={pages}
+        total={total}
+        onPage={(p) => {
+          setPage(p);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
 
       {payFee && (
         <Modal title={`${payFee.student?.name}: ${payFee.month}`} onClose={() => setPayFee(null)}>
