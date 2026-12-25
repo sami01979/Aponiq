@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api from "../../api/axios";
 import { useAuth } from "../../context/AuthContext";
+import { dhakaDay } from "../../utils/date";
 
 const field =
   "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25";
@@ -48,6 +49,12 @@ export default function Settings() {
   const [centerInfo, setCenterInfo] = useState(null);
   const [centerNote, setCenterNote] = useState(null);
   const [savingCenter, setSavingCenter] = useState(false);
+
+  // Backup
+  const [backupNote, setBackupNote] = useState(null);
+  const [downloading, setDownloading] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const fileRef = useRef(null);
 
   useEffect(() => {
     if (user) setProfile({ name: user.name || "", phone: user.phone || "", email: user.email || "" });
@@ -121,6 +128,59 @@ export default function Settings() {
       setCenterNote({ type: "error", text: err.response?.data?.message || "Could not save the center" });
     } finally {
       setSavingCenter(false);
+    }
+  };
+
+  const downloadBackup = async () => {
+    setBackupNote(null);
+    setDownloading(true);
+    try {
+      const r = await api.get("/backup");
+      const blob = new Blob([JSON.stringify(r.data)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `aponiq-backup-${centerInfo?.name ? centerInfo.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() + "-" : ""}${dhakaDay()}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      setBackupNote({ type: "ok", text: "Backup downloaded. Keep the file in a safe place, for example Google Drive." });
+    } catch (err) {
+      setBackupNote({ type: "error", text: err.response?.data?.message || "Could not create the backup" });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const restoreBackup = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow picking the same file again
+    if (!file) return;
+    setBackupNote(null);
+
+    let parsed;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      setBackupNote({ type: "error", text: "This file is not a valid Aponiq backup file." });
+      return;
+    }
+    if (parsed?.app !== "Aponiq") {
+      setBackupNote({ type: "error", text: "This file is not a valid Aponiq backup file." });
+      return;
+    }
+    const count = Object.values(parsed.data || {}).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0);
+    const ok = window.confirm(
+      `Restore this backup?\n\nIt replaces ALL students, batches, fees, attendance, exams, notices, messages and expenses of your center with the ${count} records in the file. Logins stay the same. This cannot be undone.`
+    );
+    if (!ok) return;
+
+    setRestoring(true);
+    try {
+      await api.post("/backup/restore", parsed);
+      setBackupNote({ type: "ok", text: "Backup restored. Your center data now matches the file." });
+    } catch (err) {
+      setBackupNote({ type: "error", text: err.response?.data?.message || "Could not restore the backup" });
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -259,6 +319,38 @@ export default function Settings() {
               </button>
             </form>
           )}
+        </Card>
+
+        <Card
+          title="Backup and restore"
+          subtitle="Download a copy of your center data. If data is lost, restore it from the file."
+        >
+          <div className="space-y-3">
+            <Note note={backupNote} />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={downloadBackup}
+                disabled={downloading || restoring}
+                className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {downloading ? "Preparing backup..." : "Download backup"}
+              </button>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={downloading || restoring}
+                className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-60"
+              >
+                {restoring ? "Restoring..." : "Restore from file"}
+              </button>
+              <input ref={fileRef} type="file" accept="application/json,.json" onChange={restoreBackup} className="hidden" />
+            </div>
+            <p className="text-xs text-gray-500">
+              The backup file holds students, batches, fees, attendance, exams, notices, messages and expenses. A restore
+              replaces the current data of your center. Logins and passwords do not change.
+            </p>
+          </div>
         </Card>
 
         <Card title="Your plan" subtitle="Set when your center was approved.">

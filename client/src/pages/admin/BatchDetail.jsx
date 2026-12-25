@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { BookOpen, CalendarDays, Clock, UserPlus } from "lucide-react";
+import { BookOpen, CalendarDays, Clock, Printer, UserPlus } from "lucide-react";
 import api from "../../api/axios";
 import { useAuth } from "../../context/AuthContext";
 import Modal from "../../components/Modal";
 import BatchForm from "../../components/BatchForm";
 import { DAY_KEYS, addHour, dayLabel, daysText, timeRange } from "../../utils/time";
+import { waShareHref } from "../../utils/whatsapp";
 
 const taka = (n) => `৳ ${Number(n || 0).toLocaleString("en-IN")}`;
 const card = "rounded-2xl bg-white p-5 shadow";
@@ -174,6 +175,7 @@ export default function BatchDetail() {
   const [addOpen, setAddOpen] = useState(false);
   const [allStudents, setAllStudents] = useState([]);
   const [loadingAll, setLoadingAll] = useState(false);
+  const [routineOpen, setRoutineOpen] = useState(false);
   const [pickSearch, setPickSearch] = useState("");
   const [pickError, setPickError] = useState("");
   const [enrollingId, setEnrollingId] = useState(null);
@@ -341,6 +343,19 @@ export default function BatchDetail() {
 
   const slotsByTime = batch.slots.map((s, i) => ({ s, i })).sort((a, b) => a.s.startTime.localeCompare(b.s.startTime));
 
+  const slotDays = (s) => (s.days?.length ? daysText(s.days) : daysText(batch.days) || "Every day");
+  const routineText = [
+    `${user.centerName || "Coaching center"}: ${batch.name} routine`,
+    batch.subject ? `Subject: ${batch.subject}` : null,
+    daysText(batch.days) ? `Days: ${daysText(batch.days)}` : null,
+    timeRange(batch.startTime, batch.endTime) ? `Time: ${timeRange(batch.startTime, batch.endTime)}` : null,
+    ...slotsByTime.map(
+      ({ s }) => `- ${timeRange(s.startTime, s.endTime)}: ${s.subject || "Class"} (${s.teacher?.name || "Teacher"}), ${slotDays(s)}`
+    ),
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   return (
     <div>
       <Link to={isAdmin ? "/admin/batches" : "/teacher"} className="text-sm text-indigo-700 hover:underline">
@@ -372,6 +387,13 @@ export default function BatchDetail() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setRoutineOpen(true)}
+            className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50"
+          >
+            Share routine
+          </button>
           {!isAdmin && (
             <Link
               to={`${base}/attendance`}
@@ -617,6 +639,60 @@ export default function BatchDetail() {
           </ul>
         )}
       </section>
+
+      {routineOpen && (
+        <Modal title={`${batch.name} routine`} onClose={() => setRoutineOpen(false)}>
+          <div className="print-area rounded-2xl border border-gray-300 bg-white p-5 text-gray-900">
+            <div className="text-center">
+              <div className="text-lg font-bold text-indigo-700">{user.centerName || "Aponiq"}</div>
+              <div className="mt-0.5 text-base font-semibold">{batch.name} routine</div>
+              <div className="mt-1 text-sm text-gray-600">
+                {[batch.subject, daysText(batch.days), timeRange(batch.startTime, batch.endTime)].filter(Boolean).join(" · ")}
+              </div>
+            </div>
+            {slotsByTime.length > 0 && (
+              <table className="mt-4 w-full text-sm">
+                <thead className="border-b border-gray-300 text-left text-xs uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="py-2 pr-2 font-medium">Time</th>
+                    <th className="py-2 pr-2 font-medium">Subject</th>
+                    <th className="py-2 pr-2 font-medium">Teacher</th>
+                    <th className="py-2 font-medium">Days</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {slotsByTime.map(({ s, i }) => (
+                    <tr key={s._id || i} className="border-b border-gray-100">
+                      <td className="py-2 pr-2 whitespace-nowrap">{timeRange(s.startTime, s.endTime)}</td>
+                      <td className="py-2 pr-2">{s.subject || "Class"}</td>
+                      <td className="py-2 pr-2">{s.teacher?.name || "-"}</td>
+                      <td className="py-2">{slotDays(s)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="mt-5 text-center text-[11px] text-gray-400">Made with Aponiq</div>
+          </div>
+          <div className="print-hide mt-4 flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-800 hover:bg-gray-50"
+            >
+              <Printer size={15} /> Print / PDF
+            </button>
+            <a
+              href={waShareHref(routineText)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            >
+              Share on WhatsApp
+            </a>
+          </div>
+        </Modal>
+      )}
 
       {editing && (
         <Modal title="Edit batch" onClose={() => setEditing(false)}>

@@ -43,7 +43,10 @@ const NAV = {
     { to: "/teacher/announcements", label: "Announcements", icon: Megaphone },
   ],
 
-  superadmin: [{ to: "/superadmin", label: "Centers", icon: Building2, end: true }],
+  superadmin: [
+    { to: "/superadmin", label: "Centers", icon: Building2, end: true },
+    { to: "/superadmin/account", label: "Account", icon: SettingsIcon },
+  ],
 };
 
 const ROLE_LABEL = {

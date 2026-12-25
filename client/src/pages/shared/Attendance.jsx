@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../../api/axios";
 import { dhakaDay } from "../../utils/date";
+import { waHref } from "../../utils/whatsapp";
 
 const today = () => dhakaDay(); // Bangladesh date, same as the server
 
@@ -104,6 +105,9 @@ export default function Attendance() {
 
   const batch = batches.find((b) => b._id === batchId);
   const canSave = changed || !hasRecord;
+
+  // Students marked absent or late, with their parents, once today's attendance is saved
+  const toTell = hasRecord && !changed ? roster.filter((s) => statuses[s._id] && statuses[s._id] !== "present") : [];
   const dateLabel = new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
@@ -224,11 +228,60 @@ export default function Attendance() {
                 {saving ? "Saving..." : !canSave ? "Saved" : "Save attendance"}
               </button>
               <p className="mt-2 text-center text-sm text-gray-500">
-                {counts.absent === 0
+                {counts.absent === 0 && counts.late === 0
                   ? "Everyone is marked present"
-                  : `${counts.absent} student${counts.absent > 1 ? "s" : ""} marked absent`}
+                  : `${counts.absent} absent, ${counts.late} late`}
               </p>
             </div>
+
+            {toTell.length > 0 && (
+              <section className="mt-4 rounded-2xl bg-white p-5 shadow">
+                <h2 className="text-lg font-semibold">Tell parents</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Tap WhatsApp to send a ready message to the parent of a student who was absent or late today.
+                </p>
+                <ul className="mt-3 divide-y divide-gray-100">
+                  {toTell.map((s) => {
+                    const status = statuses[s._id];
+                    const text = `Assalamu alaikum. ${s.name} was ${status} in ${batch?.name || "class"} on ${dateLabel}. Please contact the center if you need to.`;
+                    return (
+                      <li key={s._id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                        <div className="min-w-0">
+                          <div className="font-medium">
+                            {s.name}{" "}
+                            <span className={`text-xs font-semibold ${status === "absent" ? "text-red-700" : "text-amber-700"}`}>
+                              {status}
+                            </span>
+                          </div>
+                          {s.parents?.length ? (
+                            <div className="text-xs text-gray-500">
+                              {s.parents.map((p) => p.name).join(", ")}
+                            </div>
+                          ) : (
+                            <div className="text-xs text-gray-400">No parent linked</div>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-2">
+                          {(s.parents || [])
+                            .filter((p) => p.phone)
+                            .map((p) => (
+                              <a
+                                key={p._id}
+                                href={waHref(p.phone, text)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                              >
+                                WhatsApp {p.name.split(" ")[0]}
+                              </a>
+                            ))}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
           </>
         )
       )}

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import api from "../../api/axios";
 import Modal from "../../components/Modal";
+import { useAuth } from "../../context/AuthContext";
+import { waHref } from "../../utils/whatsapp";
 
 const emptyForm = { name: "", phone: "", email: "", password: "", confirm: "" };
 const field =
@@ -17,10 +19,26 @@ function Field({ label, hint, children }) {
 }
 
 export default function People() {
+  const { user: me } = useAuth();
   const [role, setRole] = useState("teacher");
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
   const [actionError, setActionError] = useState("");
+  const [linkDialog, setLinkDialog] = useState(null); // { parent, url, expiresAt }
+  const [linkBusy, setLinkBusy] = useState(null);
+
+  const makeLoginLink = async (u) => {
+    setActionError("");
+    setLinkBusy(u._id);
+    try {
+      const r = await api.post(`/users/${u._id}/login-link`);
+      setLinkDialog({ parent: r.data.parent, url: r.data.url, expiresAt: r.data.expiresAt });
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Could not create the sign-in link");
+    } finally {
+      setLinkBusy(null);
+    }
+  };
 
   // dialog: { mode: "add" } | { mode: "edit" | "password", user }
   const [dialog, setDialog] = useState(null);
@@ -175,6 +193,15 @@ export default function People() {
                     <button onClick={() => openPassword(u)} className="font-medium text-indigo-700 hover:underline">
                       Reset password
                     </button>
+                    {role === "parent" && u.isActive && (
+                      <button
+                        onClick={() => makeLoginLink(u)}
+                        disabled={linkBusy === u._id}
+                        className="font-medium text-emerald-700 hover:underline disabled:opacity-60"
+                      >
+                        {linkBusy === u._id ? "Making link..." : "Sign-in link"}
+                      </button>
+                    )}
                     <button
                       onClick={() => toggleActive(u)}
                       className={u.isActive ? "font-medium text-red-600 hover:underline" : "font-medium text-green-700 hover:underline"}
@@ -195,6 +222,46 @@ export default function People() {
           </tbody>
         </table>
       </div>
+
+      {linkDialog && (
+        <Modal title={`Sign-in link for ${linkDialog.parent.name}`} onClose={() => setLinkDialog(null)}>
+          <div className="space-y-3">
+            <p className="text-sm text-gray-600">
+              Send this link on WhatsApp. Your parent taps it and opens the Aponiq app at once. No password is needed.
+              The link works one time and expires in 24 hours.
+            </p>
+            <textarea
+              readOnly
+              rows={2}
+              value={linkDialog.url}
+              onFocus={(e) => e.target.select()}
+              className="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-xs break-all"
+            />
+            <div className="flex flex-wrap gap-2">
+              {linkDialog.parent.phone && (
+                <a
+                  href={waHref(
+                    linkDialog.parent.phone,
+                    `Assalamu alaikum ${linkDialog.parent.name}. Tap this link to open your ${me?.centerName || "coaching center"} Aponiq account. It works one time and expires in 24 hours: ${linkDialog.url}`
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  Send on WhatsApp
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(linkDialog.url)}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Copy link
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {dialog && (
         <Modal title={title} onClose={() => setDialog(null)}>

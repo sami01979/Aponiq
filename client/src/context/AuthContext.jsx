@@ -33,6 +33,14 @@ export function AuthProvider({ children }) {
     return res.data.user;
   };
 
+  // Sign in from the one-time link the center sent on WhatsApp
+  const loginWithLink = async (token) => {
+    const res = await api.post("/auth/login-link", { token });
+    setNotice("");
+    setUser(res.data.user);
+    return res.data.user;
+  };
+
   const logout = async () => {
     await api.post("/auth/logout");
     setNotice("");
@@ -47,7 +55,9 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh, notice, clearNotice: () => setNotice("") }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, loginWithLink, logout, refresh, notice, clearNotice: () => setNotice("") }}
+    >
       {children}
     </AuthContext.Provider>
   );

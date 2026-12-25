@@ -3,9 +3,22 @@ import { Download } from "lucide-react";
 import api from "../../api/axios";
 import Modal from "../../components/Modal";
 import FeeReceipt from "../../components/FeeReceipt";
+import { useAuth } from "../../context/AuthContext";
 import Pagination from "../../components/Pagination";
 import { dhakaDay } from "../../utils/date";
 import { downloadCsv } from "../../utils/csv";
+import { waHref } from "../../utils/whatsapp";
+
+const money = (n) => `Tk ${Number(n || 0).toLocaleString("en-IN")}`;
+
+// Same text the server sends as an Aponiq message, ready for WhatsApp
+const reminderText = (centerName, p) =>
+  [
+    `Assalamu alaikum. This is a fee reminder from ${centerName || "your coaching center"}.`,
+    ...p.children.map((c) => `- ${c.name}: ${money(c.totalDue)} (${c.months.map((m) => m.month).join(", ")})`),
+    `Total due: ${money(p.totalDue)}.`,
+    "Please pay at the center office. Thank you.",
+  ].join("\n");
 
 const PAGE_SIZE = 20;
 
@@ -28,6 +41,7 @@ const METHODS = ["cash", "bkash", "nagad", "bank", "other"];
 const input = "w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500";
 
 export default function Fees() {
+  const { user } = useAuth();
   const [month, setMonth] = useState(currentMonth());
   const [status, setStatus] = useState("");
   const [batchId, setBatchId] = useState("");
@@ -49,6 +63,44 @@ export default function Fees() {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // fee reminders
+  const [remOpen, setRemOpen] = useState(false);
+  const [rem, setRem] = useState(null); // { parents, withoutParent, totalDue }
+  const [remError, setRemError] = useState("");
+  const [remNotice, setRemNotice] = useState("");
+  const [remSending, setRemSending] = useState(null); // parentId or "all"
+  const [remSent, setRemSent] = useState({}); // parentId -> true
+
+  const openReminders = () => {
+    setRemOpen(true);
+    setRem(null);
+    setRemError("");
+    setRemNotice("");
+    setRemSent({});
+    api
+      .get("/fees/reminders")
+      .then((r) => setRem(r.data))
+      .catch((err) => setRemError(err.response?.data?.message || "Could not load the fee reminders"));
+  };
+
+  const sendReminder = async (parentId) => {
+    setRemError("");
+    setRemNotice("");
+    setRemSending(parentId || "all");
+    try {
+      const r = await api.post("/fees/reminders/send", parentId ? { parentId } : {});
+      setRemNotice(
+        r.data.sent === 1 ? "Reminder sent to 1 parent." : `Reminder sent to ${r.data.sent} parents.`
+      );
+      if (parentId) setRemSent((s) => ({ ...s, [parentId]: true }));
+      else setRemSent(Object.fromEntries(rem.parents.map((p) => [p.parent._id, true])));
+    } catch (err) {
+      setRemError(err.response?.data?.message || "Could not send the reminder");
+    } finally {
+      setRemSending(null);
+    }
+  };
 
   const params = (p) => ({
     month,
@@ -156,6 +208,12 @@ export default function Fees() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h1 className="text-xl font-semibold">Fees</h1>
         <div className="flex flex-wrap gap-2">
+          <button
+            onClick={openReminders}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100"
+          >
+            Fee reminders
+          </button>
           <button
             onClick={exportCsv}
             disabled={exporting}
@@ -353,6 +411,106 @@ export default function Fees() {
           paymentIndex={receipt.paymentIndex}
           onClose={() => setReceipt(null)}
         />
+      )}
+
+      {remOpen && (
+        <Modal title="Fee reminders" onClose={() => !remSending && setRemOpen(false)}>
+          {remError && (
+            <div role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {remError}
+            </div>
+          )}
+          {remNotice && (
+            <div role="status" className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              {remNotice}
+            </div>
+          )}
+
+          {!rem ? (
+            <p className="text-sm text-gray-500">{remError ? "Could not load reminders." : "Loading unpaid fees..."}</p>
+          ) : rem.parents.length === 0 && rem.withoutParent.length === 0 ? (
+            <p className="text-sm font-medium text-emerald-700">No unpaid fees. Everyone has paid.</p>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
+                <div>
+                  <div className="text-sm text-amber-900">
+                    {rem.count} parent{rem.count === 1 ? "" : "s"} with unpaid fees
+                  </div>
+                  <div className="text-2xl font-bold text-amber-950">{money(rem.totalDue)}</div>
+                </div>
+                {rem.parents.length > 0 && (
+                  <button
+                    onClick={() => sendReminder(null)}
+                    disabled={Boolean(remSending)}
+                    className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  >
+                    {remSending === "all" ? "Sending..." : "Send in Aponiq to all"}
+                  </button>
+                )}
+              </div>
+              <p className="text-sm text-gray-600">
+                A reminder from Aponiq shows in the parent's app as a new message. "WhatsApp" opens a ready text that you send
+                yourself.
+              </p>
+
+              <ul className="max-h-96 space-y-3 overflow-y-auto pr-1">
+                {rem.parents.map((p) => (
+                  <li key={p.parent._id} className="rounded-xl border border-gray-200 p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="font-semibold">{p.parent.name}</div>
+                        <div className="text-xs text-gray-500">{p.parent.phone}</div>
+                      </div>
+                      <div className="font-bold text-red-700">{money(p.totalDue)}</div>
+                    </div>
+                    <ul className="mt-2 space-y-0.5 text-sm text-gray-700">
+                      {p.children.map((c) => (
+                        <li key={c.studentId}>
+                          {c.name}: {money(c.totalDue)}{" "}
+                          <span className="text-gray-400">({c.months.map((m) => m.month).join(", ")})</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {p.parent.phone && (
+                        <a
+                          href={waHref(p.parent.phone, reminderText(user?.centerName, p))}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                        >
+                          WhatsApp
+                        </a>
+                      )}
+                      <button
+                        onClick={() => sendReminder(p.parent._id)}
+                        disabled={Boolean(remSending) || remSent[p.parent._id]}
+                        className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
+                      >
+                        {remSending === p.parent._id ? "Sending..." : remSent[p.parent._id] ? "Sent in Aponiq" : "Send in Aponiq"}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              {rem.withoutParent.length > 0 && (
+                <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                  <div className="text-sm font-medium text-gray-700">Unpaid, but no parent is linked</div>
+                  <ul className="mt-1 space-y-0.5 text-sm text-gray-600">
+                    {rem.withoutParent.map((c) => (
+                      <li key={c.studentId}>
+                        {c.name} ({c.studentId}): {money(c.totalDue)}{" "}
+                        <span className="text-gray-400">({c.months.map((m) => m.month).join(", ")})</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </Modal>
       )}
     </div>
   );

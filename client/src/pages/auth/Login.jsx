@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth, roleHome } from "../../context/AuthContext";
 import AuthShell from "../../components/AuthShell";
 
@@ -7,14 +7,54 @@ const field =
   "w-full rounded-lg border border-gray-300 px-3 py-2.5 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25";
 
 export default function Login() {
-  const { user, login, notice, clearNotice } = useAuth();
+  const { user, login, loginWithLink, notice, clearNotice } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const linkToken = params.get("token") || "";
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  const [linking, setLinking] = useState(Boolean(linkToken));
+  const linkStarted = useRef(false);
+
+  // One-time link from WhatsApp: sign in at once
+  useEffect(() => {
+    if (!linkToken || user || linkStarted.current) return;
+    linkStarted.current = true;
+    loginWithLink(linkToken)
+      .then((u) => navigate(roleHome(u.role), { replace: true }))
+      .catch((err) => {
+        setLinkError(
+          err.response?.data?.message || "Could not sign in with this link. Ask your center for a new link."
+        );
+        setLinking(false);
+      });
+  }, [linkToken, user, loginWithLink, navigate]);
 
   if (user) return <Navigate to={roleHome(user.role)} replace />;
+
+  if (linkToken && linking) {
+    return (
+      <AuthShell title="Signing in" subtitle="Please wait a moment.">
+        <p className="text-sm text-gray-500">Opening your Aponiq account...</p>
+      </AuthShell>
+    );
+  }
+
+  if (linkToken && linkError) {
+    return (
+      <AuthShell title="Sign in" subtitle="This link did not work.">
+        <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {linkError}
+        </div>
+        <Link to="/login" className="font-medium text-indigo-700 hover:underline">
+          Sign in with phone and password instead
+        </Link>
+      </AuthShell>
+    );
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();

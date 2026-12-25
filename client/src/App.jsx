@@ -29,6 +29,7 @@ import ParentNotices from "./pages/parent/ParentNotices";
 import ParentMessages from "./pages/parent/ParentMessages";
 import NotFound from "./pages/NotFound";
 import Centers from "./pages/superadmin/Centers";
+import SuperAdminSettings from "./pages/superadmin/Settings";
 
 function RootRedirect() {
   return <Landing />;
@@ -52,6 +53,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<RootRedirect />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/login-link" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
       {portal(
@@ -101,7 +103,13 @@ export default function App() {
         <Route path="messages" element={<ParentMessages />} />
       </Route>
 
-      {portal("superadmin", <Route index element={<Centers />} />)}
+      {portal(
+        "superadmin",
+        <>
+          <Route index element={<Centers />} />
+          <Route path="account" element={<SuperAdminSettings />} />
+        </>
+      )}
 
       <Route path="*" element={<NotFound />} />
     </Routes>

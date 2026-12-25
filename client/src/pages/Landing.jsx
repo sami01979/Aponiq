@@ -333,7 +333,7 @@ export default function Landing() {
             </Link>
             <Link
               to="/register"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-900"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-chalk px-4 py-2 text-sm font-semibold text-gray-900 ring-1 ring-gray-900/10 transition hover:brightness-95"
             >
               Sign up <ArrowRight size={15} />
             </Link>
@@ -374,7 +374,7 @@ export default function Landing() {
               </Link>
               <Link
                 to="/register"
-                className="rounded-xl bg-gray-900 py-3 text-center text-sm font-semibold text-white"
+                className="rounded-xl bg-chalk py-3 text-center text-sm font-semibold text-gray-900 ring-1 ring-gray-900/10"
               >
                 Sign up
               </Link>
@@ -431,7 +431,7 @@ export default function Landing() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
                 to="/register"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-chalk px-6 py-3.5 text-sm font-semibold text-gray-900 transition hover:brightness-95"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-chalk px-6 py-3.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-900/10 transition hover:brightness-95"
               >
                 Sign up your center <ArrowRight size={16} />
               </Link>
@@ -664,11 +664,7 @@ export default function Landing() {
                 </ul>
                 <Link
                   to="/register"
-                  className={`mt-7 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition ${
-                    p.featured
-                      ? "bg-indigo-950 text-white hover:bg-indigo-900"
-                      : "bg-white text-gray-900 hover:bg-chalk"
-                  }`}
+                  className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-chalk px-4 py-3 text-sm font-semibold text-gray-900 ring-1 ring-gray-900/20 transition hover:brightness-95"
                 >
                   Get started <ArrowRight size={15} />
                 </Link>
@@ -695,7 +691,7 @@ export default function Landing() {
           <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:mt-0 lg:shrink-0">
             <Link
               to="/register"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-950 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-indigo-900"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-chalk px-6 py-3.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-900/10 transition hover:brightness-95"
             >
               Sign up your center <ArrowRight size={16} />
             </Link>

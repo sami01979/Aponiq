@@ -6,3 +6,6 @@ export const waHref = (phone, text = "") => {
   else if (digits.length === 11 && digits.startsWith("0")) digits = `88${digits}`;
   return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 };
+
+// Share text on WhatsApp without a fixed number (the user picks the chat)
+export const waShareHref = (text = "") => `https://wa.me/?text=${encodeURIComponent(text)}`;

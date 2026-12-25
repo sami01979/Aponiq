@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { Printer } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../../api/axios";
 import Modal from "../../components/Modal";
 import StudentForm from "../../components/StudentForm";
+import { useAuth } from "../../context/AuthContext";
 
 const taka = (n) => `৳${Number(n || 0).toLocaleString("en-IN")}`;
 const fmtDate = (d) =>
@@ -43,6 +45,8 @@ function resultBadge(e) {
 export default function StudentDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [cardOpen, setCardOpen] = useState(false);
   const [data, setData] = useState(null);
   const [exams, setExams] = useState([]);
   const [loadError, setLoadError] = useState("");
@@ -125,6 +129,12 @@ export default function StudentDetail() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setCardOpen(true)}
+            className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50"
+          >
+            ID card
+          </button>
           <button
             onClick={() => setEditing(true)}
             className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
@@ -261,6 +271,68 @@ export default function StudentDetail() {
           </section>
         </div>
       </div>
+
+      {cardOpen && (
+        <Modal title={`ID card: ${student.name}`} onClose={() => setCardOpen(false)}>
+          <div className="print-area mx-auto max-w-sm rounded-2xl border border-gray-300 bg-white p-5 text-gray-900 shadow-sm">
+            <div className="flex items-center justify-between gap-2 border-b border-dashed border-gray-300 pb-3">
+              <div className="text-base font-bold leading-tight text-indigo-700">{user?.centerName || "Aponiq"}</div>
+              <div className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-indigo-700">
+                Student ID
+              </div>
+            </div>
+            <div className="mt-4 flex items-center gap-4">
+              <div className="grid size-16 shrink-0 place-items-center rounded-full bg-indigo-100 text-2xl font-bold text-indigo-700">
+                {student.name.trim().charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-lg font-bold">{student.name}</div>
+                <div className="text-sm text-gray-600">ID: {student.studentId}</div>
+                {enrollments.length > 0 && (
+                  <div className="mt-0.5 text-xs text-gray-500">{enrollments.map((e) => e.batch.name).join(", ")}</div>
+                )}
+              </div>
+            </div>
+            <dl className="mt-4 space-y-1 border-t border-dashed border-gray-300 pt-3 text-sm">
+              {student.gender && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-gray-500">Gender</dt>
+                  <dd className="capitalize">{student.gender}</dd>
+                </div>
+              )}
+              {student.dob && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-gray-500">Date of birth</dt>
+                  <dd>{fmtDate(student.dob)}</dd>
+                </div>
+              )}
+              {student.phone && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-gray-500">Phone</dt>
+                  <dd>{student.phone}</dd>
+                </div>
+              )}
+              {student.address && (
+                <div className="flex justify-between gap-3">
+                  <dt className="shrink-0 text-gray-500">Address</dt>
+                  <dd className="text-right">{student.address}</dd>
+                </div>
+              )}
+            </dl>
+            <div className="mt-4 flex items-center justify-between border-t border-dashed border-gray-300 pt-3 text-[11px] text-gray-500">
+              <span>{student.isActive ? "Active student" : "Inactive"}</span>
+              <span>Made with Aponiq</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="print-hide mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+          >
+            <Printer size={15} /> Print / PDF
+          </button>
+        </Modal>
+      )}
 
       {editing && (
         <Modal title="Edit student" onClose={() => setEditing(false)}>
