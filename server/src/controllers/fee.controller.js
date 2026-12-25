@@ -2,6 +2,9 @@ import { Types } from "mongoose";
 import Fee from "../models/Fee.js";
 import Enrollment from "../models/Enrollment.js";
 import Student from "../models/Student.js";
+import User from "../models/User.js";
+import Center from "../models/Center.js";
+import Message from "../models/Message.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
@@ -193,6 +196,114 @@ export const getReceipt = asyncHandler(async (req, res) => {
       },
     },
   });
+});
+
+// Unpaid dues up to now, grouped by parent (so one parent gets one reminder for all children)
+const collectReminders = async (center) => {
+  const dues = await Fee.find({ center, status: { $ne: "paid" } }).select("student amount paid month");
+  const unpaid = dues.filter((f) => f.amount - f.paid > 0);
+
+  const students = await Student.find({ _id: { $in: [...new Set(unpaid.map((f) => String(f.student)))] }, center }).select(
+    "name studentId parents"
+  );
+  const studentById = Object.fromEntries(students.map((s) => [String(s._id), s]));
+
+  const parentIds = [...new Set(students.flatMap((s) => s.parents.map(String)))];
+  const parents = await User.find({ _id: { $in: parentIds }, center, role: "parent", isActive: true }).select("name phone");
+  const parentById = Object.fromEntries(parents.map((p) => [String(p._id), p]));
+
+  const groups = {}; // parentId -> { parent, children: { studentId -> {...} }, totalDue }
+  const withoutParent = {}; // studentId -> {...}
+
+  for (const fee of unpaid) {
+    const s = studentById[String(fee.student)];
+    if (!s) continue;
+    const due = fee.amount - fee.paid;
+    const activeParents = s.parents.map(String).filter((id) => parentById[id]);
+
+    const childEntry = (holder) =>
+      (holder[String(s._id)] ||= { name: s.name, studentId: s.studentId, totalDue: 0, months: [] });
+
+    if (activeParents.length === 0) {
+      const child = childEntry(withoutParent);
+      child.totalDue += due;
+      child.months.push({ month: fee.month, due });
+      continue;
+    }
+
+    for (const pid of activeParents) {
+      const g = (groups[pid] ||= { parent: parentById[pid], children: {}, totalDue: 0 });
+      const child = childEntry(g.children);
+      child.totalDue += due;
+      child.months.push({ month: fee.month, due });
+      g.totalDue += due;
+    }
+  }
+
+  const sortMonths = (c) => ({ ...c, months: c.months.sort((a, b) => a.month.localeCompare(b.month)) });
+  const list = Object.values(groups)
+    .map((g) => ({
+      parent: { _id: g.parent._id, name: g.parent.name, phone: g.parent.phone },
+      totalDue: g.totalDue,
+      children: Object.values(g.children).map(sortMonths),
+    }))
+    .sort((a, b) => b.totalDue - a.totalDue);
+
+  return {
+    parents: list,
+    withoutParent: Object.values(withoutParent).map(sortMonths),
+    totalDue: unpaid.reduce((sum, f) => sum + (f.amount - f.paid), 0),
+  };
+};
+
+// GET /api/fees/reminders  (admin) -> who has unpaid fees and their parents
+// httpOnly cookie: { parentId?: "..." } (optional) -> send only to these parents
+export const feeReminders = asyncHandler(async (req, res) => {
+  const { parents, withoutParent, totalDue } = await collectReminders(req.user.center);
+  res.json({ success: true, count: parents.length, totalDue, parents, withoutParent });
+});
+
+// POST /api/fees/reminders/send  { parentId?: "..." }  (admin)
+// Sends an in-app reminder message to every parent with unpaid fees.
+export const sendFeeReminders = asyncHandler(async (req, res) => {
+  const center = req.user.center;
+  const { parents } = await collectReminders(center);
+  const centerDoc = await Center.findById(center).select("name");
+  const centerName = centerDoc?.name || "your coaching center";
+
+  const { parentId } = req.body;
+  if (parentId !== undefined) {
+    if (!/^[a-f\d]{24}$/i.test(String(parentId))) throw new ApiError(400, "Invalid parent");
+  }
+  const targets = parentId ? parents.filter((p) => String(p.parent._id) === String(parentId)) : parents;
+  if (parentId && targets.length === 0) throw new ApiError(404, "This parent has no unpaid fees");
+
+  const money = (n) => `Tk ${Number(n).toLocaleString("en-IN")}`;
+  const docs = [];
+  for (const t of targets) {
+    const lines = t.children.map(
+      (c) => `- ${c.name}: ${money(c.totalDue)} (${c.months.map((m) => m.month).join(", ")})`
+    );
+    const body = [
+      `Assalamu alaikum. This is a fee reminder from ${centerName}.`,
+      ...lines,
+      `Total due: ${money(t.totalDue)}.`,
+      "Please pay at the center office. Thank you.",
+    ].join("\n");
+
+    docs.push({
+      center,
+      parent: t.parent._id,
+      sender: req.user._id,
+      senderRole: "admin",
+      body: body.slice(0, 2000),
+      readByAdmin: true,
+      readByParent: false,
+    });
+  }
+
+  if (docs.length) await Message.insertMany(docs);
+  res.status(201).json({ success: true, sent: docs.length });
 });
 
 //  /api/fees/student/:studentId

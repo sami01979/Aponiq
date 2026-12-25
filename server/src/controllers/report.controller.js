@@ -2,6 +2,7 @@ import Attendance from "../models/Attendance.js";
 import Batch from "../models/Batch.js";
 import Enrollment from "../models/Enrollment.js";
 import Fee from "../models/Fee.js";
+import Expense from "../models/Expense.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
@@ -39,6 +40,8 @@ export const centerReport = asyncHandler(async (req, res) => {
     feeMonth,
     methodAgg,
     trendAgg,
+    expenseMonth,
+    expenseTrendAgg,
     attAgg,
     sessionsByBatch,
     sessionCount,
@@ -58,6 +61,11 @@ export const centerReport = asyncHandler(async (req, res) => {
     Fee.aggregate([
       { $match: { center, month: { $in: months } } },
       { $group: { _id: "$month", billed: { $sum: "$amount" }, collected: { $sum: "$paid" } } },
+    ]),
+    Expense.aggregate([{ $match: { center, month } }, { $group: { _id: null, total: { $sum: "$amount" } } }]),
+    Expense.aggregate([
+      { $match: { center, month: { $in: months } } },
+      { $group: { _id: "$month", total: { $sum: "$amount" } } },
     ]),
     Attendance.aggregate([
       { $match: { center, date: { $gte: dateFrom, $lte: dateTo } } },
@@ -85,6 +93,8 @@ export const centerReport = asyncHandler(async (req, res) => {
 
   const billed = feeMonth[0]?.billed || 0;
   const collected = feeMonth[0]?.collected || 0;
+  const expenses = expenseMonth[0]?.total || 0;
+  const expenseTrend = Object.fromEntries(expenseTrendAgg.map((e) => [e._id, e.total]));
 
   // Attendance per batch and in total (late counts as present)
   const attByBatch = {};
@@ -144,12 +154,14 @@ export const centerReport = asyncHandler(async (req, res) => {
     success: true,
     month,
     fees: { billed, collected, outstanding: billed - collected, percent: pct(collected, billed) },
+    profit: { expenses, net: collected - expenses },
     byMethod: methodAgg.map((m) => ({ method: m._id, total: m.total, count: m.count })).sort((a, b) => b.total - a.total),
     attendance: { sessions: sessionCount, marked, present, absent, late, percent: pct(present, marked) },
     trend: months.map((m) => ({
       month: m,
       billed: trendByMonth[m]?.billed || 0,
       collected: trendByMonth[m]?.collected || 0,
+      expenses: expenseTrend[m] || 0,
     })),
     batches: batchRows,
   });

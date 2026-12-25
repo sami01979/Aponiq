@@ -19,9 +19,14 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true, minlength: 6, select: false },
     role: { type: String, enum: ROLES, required: true },
     isActive: { type: Boolean, default: true },
+    // One-time sign-in link that the center can send on WhatsApp
+    loginTokenHash: { type: String, select: false },
+    loginTokenExp: { type: Date, select: false },
   },
   { timestamps: true }
 );
+
+userSchema.index({ loginTokenHash: 1 }, { sparse: true });
 
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;

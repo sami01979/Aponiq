@@ -22,6 +22,8 @@ import superadminRoutes from "./routes/superadmin.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import centerRoutes from "./routes/center.routes.js";
 import reportRoutes from "./routes/report.routes.js";
+import expenseRoutes from "./routes/expense.routes.js";
+import backupRoutes from "./routes/backup.routes.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -31,7 +33,7 @@ if (env.nodeEnv === "production") app.set("trust proxy", 1);
 
 app.use(helmet());
 app.use(cors({ origin: env.clientUrl, credentials: true }));
-app.use(express.json());
+app.use(express.json({ limit: "10mb" })); // backups can be large
 app.use(cookieParser());
 if (env.nodeEnv === "development") app.use(morgan("dev"));
 
@@ -55,6 +57,8 @@ app.use("/api/superadmin", superadminRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/center", centerRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/expenses", expenseRoutes);
+app.use("/api/backup", backupRoutes);
 
 // In production, serve the built React app (anything that isn't /api)
 if (env.nodeEnv === "production") {

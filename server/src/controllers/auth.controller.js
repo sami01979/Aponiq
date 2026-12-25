@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import Center from "../models/Center.js";
 import User from "../models/User.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -62,6 +63,26 @@ export const login = asyncHandler(async (req, res) => {
   }
   if (!user.isActive) throw new ApiError(403, "Account is disabled", "SESSION_ENDED");
   await assertCenterAccess(user);
+
+  setAuthCookie(res, signToken(user._id));
+  res.json({ success: true, user: publicUser(user, await centerNameOf(user)) });
+});
+
+// POST /api/auth/login-link   { token }
+// Signs the parent in from the one-time WhatsApp link. The link works once.
+export const loginWithLink = asyncHandler(async (req, res) => {
+  const token = String(req.body.token || "");
+  if (!/^[a-f0-9]{64}$/.test(token)) throw new ApiError(400, "This sign-in link is not valid");
+
+  const hash = crypto.createHash("sha256").update(token).digest("hex");
+  const user = await User.findOne({ loginTokenHash: hash, loginTokenExp: { $gt: new Date() } }).select(
+    "+loginTokenHash"
+  );
+  if (!user) throw new ApiError(401, "This sign-in link is not valid or has expired. Ask your center for a new link.");
+  if (!user.isActive) throw new ApiError(403, "Account is disabled", "SESSION_ENDED");
+  await assertCenterAccess(user);
+
+  await User.updateOne({ _id: user._id }, { $unset: { loginTokenHash: 1, loginTokenExp: 1 } });
 
   setAuthCookie(res, signToken(user._id));
   res.json({ success: true, user: publicUser(user, await centerNameOf(user)) });

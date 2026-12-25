@@ -2,6 +2,7 @@ import Attendance from "../models/Attendance.js";
 import Batch from "../models/Batch.js";
 import Enrollment from "../models/Enrollment.js";
 import Student from "../models/Student.js";
+import User from "../models/User.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { activeStudentIds } from "../utils/roster.js";
@@ -71,22 +72,33 @@ export const getBatchAttendance = asyncHandler(async (req, res) => {
   const batch = await loadBatch(req, batchId);
 
   const activeIds = await activeStudentIds(req.user.center, batch._id);
-  const roster = await Enrollment.find({ batch: batch._id, status: "active", student: { $in: activeIds } })
-    .populate("student", "studentId name")
+  const rosterDocs = await Enrollment.find({ batch: batch._id, status: "active", student: { $in: activeIds } })
+    .populate("student", "studentId name parents")
     .sort({ roll: 1, joinedAt: 1 });
+
+  // Parent phone numbers, so the teacher can tell a parent on WhatsApp after class
+  const parentIds = [...new Set(rosterDocs.flatMap((e) => (e.student?.parents || []).map(String)))];
+  const parents = await User.find({ _id: { $in: parentIds }, center: req.user.center, role: "parent" })
+    .select("name phone")
+    .lean();
+  const parentById = Object.fromEntries(parents.map((p) => [String(p._id), p]));
+
+  const roster = rosterDocs
+    .filter((e) => e.student)
+    .map((e) => ({
+      _id: e.student._id,
+      studentId: e.student.studentId,
+      name: e.student.name,
+      roll: e.roll ?? null,
+      parents: (e.student.parents || []).map((id) => parentById[String(id)]).filter(Boolean),
+    }));
 
   const attendance = await Attendance.findOne({ batch: batch._id, date });
 
   res.json({
     success: true,
-    roster: roster
-      .filter((e) => e.student)
-      .map((e) => ({
-        _id: e.student._id,
-        studentId: e.student.studentId,
-        name: e.student.name,
-        roll: e.roll ?? null,
-      })),
+    batchName: batch.name,
+    roster,
     attendance: attendance || null,
   });
 });

@@ -1,8 +1,32 @@
+import crypto from "crypto";
 import User from "../models/User.js";
+import { env } from "../config/env.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
 const MANAGEABLE = ["teacher", "parent"];
+const LOGIN_LINK_HOURS = 24;
+
+// POST /api/users/:id/login-link  (admin) -> a one-time sign-in link for a parent, valid for 24 hours
+// The admin sends the link on WhatsApp. The parent taps it and is signed in, with no password.
+export const createLoginLink = asyncHandler(async (req, res) => {
+  const parent = await User.findOne({ _id: req.params.id, center: req.user.center, role: "parent" }).select("_id name phone isActive");
+  if (!parent) throw new ApiError(404, "Parent not found");
+  if (!parent.isActive) throw new ApiError(400, "This account is disabled");
+
+  const raw = crypto.randomBytes(32).toString("hex");
+  const hash = crypto.createHash("sha256").update(raw).digest("hex");
+  const expiresAt = new Date(Date.now() + LOGIN_LINK_HOURS * 60 * 60 * 1000);
+
+  await User.updateOne({ _id: parent._id }, { $set: { loginTokenHash: hash, loginTokenExp: expiresAt } });
+
+  res.json({
+    success: true,
+    url: `${env.clientUrl}/login-link?token=${raw}`,
+    expiresAt,
+    parent: { name: parent.name, phone: parent.phone },
+  });
+});
 
 // /api/users
 export const createUser = asyncHandler(async (req, res) => {

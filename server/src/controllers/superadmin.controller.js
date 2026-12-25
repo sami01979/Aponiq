@@ -5,6 +5,36 @@ import { PLANS, PLAN_KEYS } from "../config/plans.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
+// GET /api/superadmin/overview
+export const overview = asyncHandler(async (req, res) => {
+  const now = new Date();
+  const week = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  const centers = await Center.find().select("status subscriptionEndsAt createdAt");
+  const stats = {
+    total: centers.length,
+    pending: 0,
+    active: 0,
+    suspended: 0,
+    expiringSoon: 0,
+    expired: 0,
+    newLast30Days: 0,
+  };
+  centers.forEach((c) => {
+    stats[c.status] += 1;
+    if (c.createdAt && c.createdAt >= monthAgo) stats.newLast30Days += 1;
+    if (c.status === "active" && c.subscriptionEndsAt) {
+      if (c.subscriptionEndsAt < now) stats.expired += 1;
+      else if (c.subscriptionEndsAt <= week) stats.expiringSoon += 1;
+    }
+  });
+
+  const students = await Student.countDocuments({ isActive: true });
+
+  res.json({ success: true, stats: { ...stats, students } });
+});
+
 // GET /api/superadmin/centers?status=pending
 export const listCenters = asyncHandler(async (req, res) => {
   const filter = {};
