@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 import Fee from "../models/Fee.js";
 import Enrollment from "../models/Enrollment.js";
 import Student from "../models/Student.js";
@@ -51,37 +52,63 @@ export const generateFees = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, created, skipped: enrollments.length - created });
 });
 
-//  /api/fees?month=2026-10&status=due&batchId=...
+//  /api/fees?month=2026-10&status=due&batchId=...&page=&limit=
+//  Without `page`, all matching fees are returned. Totals always cover every matching fee.
 export const listFees = asyncHandler(async (req, res) => {
   const { month, status, batchId } = req.query;
   const filter = { center: req.user.center };
+  const match = { center: req.user.center };
 
   if (month) {
     if (!MONTH_RX.test(month)) throw new ApiError(400, "month must be YYYY-MM");
     filter.month = month;
+    match.month = month;
   }
   if (status) {
     if (!["due", "partial", "paid"].includes(status)) throw new ApiError(400, "Invalid status");
     filter.status = status;
+    match.status = status;
   }
-  if (batchId) filter.batch = batchId;
+  if (batchId) {
+    if (!/^[a-f\d]{24}$/i.test(String(batchId))) throw new ApiError(400, "Invalid batch");
+    filter.batch = batchId;
+    match.batch = new Types.ObjectId(String(batchId));
+  }
 
-  const fees = await Fee.find(filter)
+  const paged = req.query.page !== undefined;
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 20));
+
+  const query = Fee.find(filter)
     .populate("student", "studentId name phone")
     .populate("batch", "name")
     .sort({ month: -1, createdAt: -1 });
+  if (paged) query.skip((page - 1) * limit).limit(limit);
 
-  const totals = fees.reduce(
-    (t, f) => {
-      t.billed += f.amount;
-      t.collected += f.paid;
-      return t;
-    },
-    { billed: 0, collected: 0 }
-  );
-  totals.outstanding = totals.billed - totals.collected;
+  const [fees, total, agg] = await Promise.all([
+    query,
+    Fee.countDocuments(filter),
+    Fee.aggregate([
+      { $match: match },
+      { $group: { _id: null, billed: { $sum: "$amount" }, collected: { $sum: "$paid" } } },
+    ]),
+  ]);
 
-  res.json({ success: true, count: fees.length, totals, fees });
+  const totals = {
+    billed: agg[0]?.billed || 0,
+    collected: agg[0]?.collected || 0,
+    outstanding: (agg[0]?.billed || 0) - (agg[0]?.collected || 0),
+  };
+
+  res.json({
+    success: true,
+    count: fees.length,
+    total,
+    page: paged ? page : 1,
+    pages: paged ? Math.max(1, Math.ceil(total / limit)) : 1,
+    totals,
+    fees,
+  });
 });
 
 //  /api/fees/:id/pay

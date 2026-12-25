@@ -14,5 +14,6 @@ const enrollmentSchema = new mongoose.Schema(
 );
 
 enrollmentSchema.index({ student: 1, batch: 1 }, { unique: true });
+enrollmentSchema.index({ batch: 1, status: 1 });
 
 export default mongoose.model("Enrollment", enrollmentSchema);

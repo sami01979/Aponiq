@@ -8,6 +8,7 @@ import Fee from "../models/Fee.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { activeStudentIds } from "../utils/roster.js";
+import { withCenterLock } from "../utils/lock.js";
 
 const TZ = "Asia/Dhaka";
 const dhakaDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: TZ });
@@ -284,33 +285,37 @@ export const enrollStudent = asyncHandler(async (req, res) => {
   const student = await Student.findOne({ _id: studentId, center: req.user.center });
   if (!student) throw new ApiError(404, "Student not found");
 
-  let enrollment = await Enrollment.findOne({ student: student._id, batch: batch._id });
+  let enrollment;
+  // The lock stops two requests from giving a new student the same roll number
+  await withCenterLock(req.user.center, async () => {
+    enrollment = await Enrollment.findOne({ student: student._id, batch: batch._id });
 
-  if (enrollment) {
-    if (enrollment.status === "active") throw new ApiError(409, "Student already in this batch");
-    // Re-joining after leaving: keep the old roll if nobody took it meanwhile
-    const taken =
-      enrollment.roll &&
-      (await Enrollment.exists({
+    if (enrollment) {
+      if (enrollment.status === "active") throw new ApiError(409, "Student already in this batch");
+      // Re-joining after leaving: keep the old roll if nobody took it meanwhile
+      const taken =
+        enrollment.roll &&
+        (await Enrollment.exists({
+          batch: batch._id,
+          roll: enrollment.roll,
+          status: "active",
+          _id: { $ne: enrollment._id },
+        }));
+      if (!enrollment.roll || taken) enrollment.roll = await nextRoll(batch._id);
+      enrollment.status = "active";
+      enrollment.joinedAt = new Date();
+      if (monthlyFee !== undefined) enrollment.monthlyFee = monthlyFee;
+      await enrollment.save();
+    } else {
+      enrollment = await Enrollment.create({
+        center: req.user.center,
+        student: student._id,
         batch: batch._id,
-        roll: enrollment.roll,
-        status: "active",
-        _id: { $ne: enrollment._id },
-      }));
-    if (!enrollment.roll || taken) enrollment.roll = await nextRoll(batch._id);
-    enrollment.status = "active";
-    enrollment.joinedAt = new Date();
-    if (monthlyFee !== undefined) enrollment.monthlyFee = monthlyFee;
-    await enrollment.save();
-  } else {
-    enrollment = await Enrollment.create({
-      center: req.user.center,
-      student: student._id,
-      batch: batch._id,
-      roll: await nextRoll(batch._id),
-      monthlyFee: monthlyFee !== undefined ? monthlyFee : batch.monthlyFee,
-    });
-  }
+        roll: await nextRoll(batch._id),
+        monthlyFee: monthlyFee !== undefined ? monthlyFee : batch.monthlyFee,
+      });
+    }
+  });
 
   res.status(201).json({ success: true, enrollment });
 });

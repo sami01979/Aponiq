@@ -35,7 +35,7 @@ export const adminDashboard = asyncHandler(async (req, res) => {
   const since = new Date(now.getTime() - 8 * 86400000);
   const overdueFilter = { center, status: { $ne: "paid" }, month: { $lt: month } };
 
-  const [usage, payments, monthFees, overdueDocs, overdueCount, teachers, teacherDoc, classes, attendance] =
+  const [usage, payments, monthFees, overdueDocs, overdueCount, teachers, teacherDoc, classes, attendance, attWeek] =
     await Promise.all([
       getUsage(center),
       // Money received per day (for the 7-day chart)
@@ -68,10 +68,30 @@ export const adminDashboard = asyncHandler(async (req, res) => {
         .populate("teacher", "name")
         .populate("slots.teacher", "name"),
       Attendance.find({ center, date: today }).select("records.status"),
+      // Student attendance per day for the 7-day chart (late counts as present)
+      Attendance.aggregate([
+        { $match: { center, date: { $gte: days[0] } } },
+        { $unwind: "$records" },
+        {
+          $group: {
+            _id: "$date",
+            marked: { $sum: 1 },
+            present: { $sum: { $cond: [{ $ne: ["$records.status", "absent"] }, 1, 0] } },
+          },
+        },
+      ]),
     ]);
 
   const byDay = Object.fromEntries(payments.map((p) => [p._id, p.total]));
   const last7 = days.map((date) => ({ date, total: byDay[date] || 0 }));
+
+  const attByDay = Object.fromEntries(attWeek.map((d) => [d._id, d]));
+  const last7Attendance = days.map((date) => {
+    const a = attByDay[date];
+    const marked = a?.marked || 0;
+    const present = a?.present || 0;
+    return { date, marked, present, percent: marked ? Math.round((present / marked) * 100) : null };
+  });
 
   const billed = monthFees[0]?.billed || 0;
   const collected = monthFees[0]?.collected || 0;
@@ -136,6 +156,7 @@ export const adminDashboard = asyncHandler(async (req, res) => {
     plan: { name: usage.plan, limit: usage.limit },
     fees: { month, billed, collected, outstanding: billed - collected },
     last7,
+    last7Attendance,
     teachers: {
       total: teachers.length,
       marked: markedTeachers,

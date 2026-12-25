@@ -16,9 +16,12 @@ import attendanceRoutes from "./routes/attendance.routes.js";
 import teacherAttendanceRoutes from "./routes/teacherAttendance.routes.js";
 import feeRoutes from "./routes/fee.routes.js";
 import announcementRoutes from "./routes/announcement.routes.js";
+import messageRoutes from "./routes/message.routes.js";
 import examRoutes from "./routes/exam.routes.js";
 import superadminRoutes from "./routes/superadmin.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
+import centerRoutes from "./routes/center.routes.js";
+import reportRoutes from "./routes/report.routes.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -46,9 +49,12 @@ app.use("/api/attendance", attendanceRoutes);
 app.use("/api/teacher-attendance", teacherAttendanceRoutes);
 app.use("/api/fees", feeRoutes);
 app.use("/api/announcements", announcementRoutes);
+app.use("/api/messages", messageRoutes);
 app.use("/api/exams", examRoutes);
 app.use("/api/superadmin", superadminRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/center", centerRoutes);
+app.use("/api/reports", reportRoutes);
 
 // In production, serve the built React app (anything that isn't /api)
 if (env.nodeEnv === "production") {

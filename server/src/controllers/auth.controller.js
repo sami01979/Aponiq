@@ -77,3 +77,46 @@ export const logout = (req, res) => {
 export const me = asyncHandler(async (req, res) => {
   res.json({ success: true, user: publicUser(req.user, await centerNameOf(req.user)) });
 });
+
+// PATCH /api/auth/me   { name?, phone?, email? }
+export const updateMe = asyncHandler(async (req, res) => {
+  const user = req.user;
+  const { name, phone, email } = req.body;
+
+  if (name !== undefined) {
+    if (!String(name).trim()) throw new ApiError(400, "name cannot be empty");
+    user.name = String(name).trim();
+  }
+  if (phone !== undefined) {
+    const next = String(phone).trim();
+    if (!next) throw new ApiError(400, "phone cannot be empty");
+    if (next !== user.phone) {
+      if (await User.exists({ phone: next, _id: { $ne: user._id } })) {
+        throw new ApiError(409, "Phone already registered");
+      }
+      user.phone = next;
+    }
+  }
+  if (email !== undefined) user.email = String(email).trim();
+
+  await user.save();
+  res.json({ success: true, user: publicUser(user, await centerNameOf(user)) });
+});
+
+// POST /api/auth/change-password   { currentPassword, newPassword }
+export const changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword) {
+    throw new ApiError(400, "currentPassword and newPassword are required");
+  }
+  if (String(newPassword).length < 6) throw new ApiError(400, "New password must be at least 6 characters");
+
+  const user = await User.findById(req.user._id).select("+password");
+  if (!user || !(await user.matchPassword(String(currentPassword)))) {
+    throw new ApiError(401, "Current password is wrong");
+  }
+
+  user.password = String(newPassword);
+  await user.save();
+  res.json({ success: true, message: "Password changed" });
+});

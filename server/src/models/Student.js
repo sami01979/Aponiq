@@ -16,5 +16,6 @@ const studentSchema = new mongoose.Schema(
 );
 
 studentSchema.index({ center: 1, studentId: 1 }, { unique: true });
+studentSchema.index({ center: 1, isActive: 1 });
 
 export default mongoose.model("Student", studentSchema);

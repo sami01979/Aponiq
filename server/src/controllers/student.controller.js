@@ -7,6 +7,7 @@ import Attendance from "../models/Attendance.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { assertCanAddStudent, getUsage } from "../utils/planLimits.js";
+import { withCenterLock } from "../utils/lock.js";
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
@@ -42,32 +43,37 @@ export const createStudent = asyncHandler(async (req, res) => {
   if (!name) throw new ApiError(400, "name is required");
 
   const center = req.user.center;
-  await assertCanAddStudent(center);
-  const parentIds = await validateParents(parents, center);
-
   let student;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      student = await Student.create({
-        center,
-        studentId: await nextStudentId(center),
-        name,
-        gender: gender || undefined,
-        dob: dob || undefined,
-        phone,
-        address,
-        parents: parentIds,
-      });
-      break;
-    } catch (err) {
-      if (err.code !== 11000 || attempt === 2) throw err; // retry only on ID collision
+
+  // The lock keeps the plan check and the insert together, so two requests
+  // at the same time cannot both pass the check and go over the limit.
+  await withCenterLock(center, async () => {
+    await assertCanAddStudent(center);
+    const parentIds = await validateParents(parents, center);
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        student = await Student.create({
+          center,
+          studentId: await nextStudentId(center),
+          name,
+          gender: gender || undefined,
+          dob: dob || undefined,
+          phone,
+          address,
+          parents: parentIds,
+        });
+        break;
+      } catch (err) {
+        if (err.code !== 11000 || attempt === 2) throw err; // retry only on ID collision
+      }
     }
-  }
+  });
 
   res.status(201).json({ success: true, student });
 });
 
-// GET /api/students?search=
+// GET /api/students?search=&page=&limit=   (page is optional; without it all students are returned)
 export const listStudents = asyncHandler(async (req, res) => {
   const { search } = req.query;
   const filter = { center: req.user.center };
@@ -77,11 +83,23 @@ export const listStudents = asyncHandler(async (req, res) => {
     filter.$or = [{ name: rx }, { studentId: rx }, { phone: rx }];
   }
 
-  const students = await Student.find(filter)
-    .populate("parents", "name phone")
-    .sort({ createdAt: -1 });
+  const paged = req.query.page !== undefined;
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 20));
 
-  res.json({ success: true, count: students.length, students });
+  const query = Student.find(filter).populate("parents", "name phone").sort({ createdAt: -1 });
+  if (paged) query.skip((page - 1) * limit).limit(limit);
+
+  const [students, total] = await Promise.all([query, Student.countDocuments(filter)]);
+
+  res.json({
+    success: true,
+    count: students.length,
+    total,
+    page: paged ? page : 1,
+    pages: paged ? Math.max(1, Math.ceil(total / limit)) : 1,
+    students,
+  });
 });
 
 // GET /api/students/my  (parent portal: only their own children)
@@ -227,24 +245,30 @@ export const updateStudent = asyncHandler(async (req, res) => {
   if (!student) throw new ApiError(404, "Student not found");
 
   const { name, gender, dob, phone, address, isActive, parents } = req.body;
+  const activating = isActive === true && !student.isActive;
 
-  if (isActive === true && !student.isActive) {
-    await assertCanAddStudent(req.user.center);
-  }
+  const save = async () => {
+    if (activating) await assertCanAddStudent(req.user.center);
 
-  if (name !== undefined) {
-    if (!String(name).trim()) throw new ApiError(400, "name cannot be empty");
-    student.name = name;
-  }
-  if (gender !== undefined) student.gender = gender || undefined;
-  if (dob !== undefined) student.dob = dob || undefined;
-  if (phone !== undefined) student.phone = phone;
-  if (address !== undefined) student.address = address;
-  if (isActive !== undefined) student.isActive = isActive;
-  if (parents !== undefined) student.parents = await validateParents(parents, req.user.center);
+    if (name !== undefined) {
+      if (!String(name).trim()) throw new ApiError(400, "name cannot be empty");
+      student.name = name;
+    }
+    if (gender !== undefined) student.gender = gender || undefined;
+    if (dob !== undefined) student.dob = dob || undefined;
+    if (phone !== undefined) student.phone = phone;
+    if (address !== undefined) student.address = address;
+    if (isActive !== undefined) student.isActive = isActive;
+    if (parents !== undefined) student.parents = await validateParents(parents, req.user.center);
 
-  await student.save();
-  await student.populate("parents", "name phone");
+    await student.save();
+    await student.populate("parents", "name phone");
+  };
+
+  // Reactivating a student uses a seat, so it needs the same lock as create
+  if (activating) await withCenterLock(req.user.center, save);
+  else await save();
+
   res.json({ success: true, student });
 });
 
@@ -255,6 +279,10 @@ export const deleteStudent = asyncHandler(async (req, res) => {
   if (!student) throw new ApiError(404, "Student not found");
 
   const id = student._id;
+  // Not a transaction (Mongo runs as a single server), so the order matters:
+  // the student document is deleted last. If a step fails, the student still
+  // exists and another delete finishes the cleanup.
+  const attBatches = await Attendance.find({ center, "records.student": id }).distinct("batch");
   await Promise.all([
     Enrollment.deleteMany({ student: id }),
     Fee.deleteMany({ student: id }),
@@ -262,8 +290,10 @@ export const deleteStudent = asyncHandler(async (req, res) => {
     Exam.updateMany({ center, "results.student": id }, { $pull: { results: { student: id } } }),
   ]);
   await student.deleteOne();
-  // Remove attendance days that were left with no records
-  await Attendance.deleteMany({ center, records: { $size: 0 } });
+  // Remove attendance days that were left with no records (only the student's batches)
+  if (attBatches.length) {
+    await Attendance.deleteMany({ batch: { $in: attBatches }, records: { $size: 0 } });
+  }
 
   res.json({ success: true });
 });
