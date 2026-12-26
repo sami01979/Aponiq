@@ -9,6 +9,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { activeStudentIds } from "../utils/roster.js";
 import { withCenterLock } from "../utils/lock.js";
+import { assertCanAddBatch } from "../utils/planLimits.js";
 
 const TZ = "Asia/Dhaka";
 const dhakaDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: TZ });
@@ -54,17 +55,42 @@ export const createBatch = asyncHandler(async (req, res) => {
     throw new ApiError(400, "The end time must be after the start time");
   }
 
-  const batch = await Batch.create({
-    center: req.user.center,
-    name,
-    subject,
-    teacher: teacher || undefined,
-    days,
-    startTime: startTime || undefined,
-    endTime: endTime || undefined,
-    monthlyFee,
+  // The lock keeps the plan check and the insert together, so two requests
+  // cannot both pass the batch limit at the same time
+  let batch;
+  await withCenterLock(req.user.center, async () => {
+    await assertCanAddBatch(req.user.center);
+    batch = await Batch.create({
+      center: req.user.center,
+      name,
+      subject,
+      teacher: teacher || undefined,
+      days,
+      startTime: startTime || undefined,
+      endTime: endTime || undefined,
+      monthlyFee,
+    });
   });
   res.status(201).json({ success: true, batch });
+});
+
+// DELETE /api/batches/:id  -> permanent; also removes the batch's enrollments, fees, attendance and exams
+export const deleteBatch = asyncHandler(async (req, res) => {
+  const center = req.user.center;
+  const batch = await Batch.findOne({ _id: req.params.id, center });
+  if (!batch) throw new ApiError(404, "Batch not found");
+
+  const id = batch._id;
+  // Delete the batch last. If a step fails, the batch still exists and another delete finishes the cleanup.
+  await Promise.all([
+    Enrollment.deleteMany({ center, batch: id }),
+    Fee.deleteMany({ center, batch: id }),
+    Attendance.deleteMany({ center, batch: id }),
+    Exam.deleteMany({ center, batch: id }),
+  ]);
+  await batch.deleteOne();
+
+  res.json({ success: true });
 });
 
 // GET /api/batches

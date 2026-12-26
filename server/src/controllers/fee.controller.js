@@ -7,6 +7,7 @@ import Center from "../models/Center.js";
 import Message from "../models/Message.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { assertMessagesAllowed } from "../utils/planLimits.js";
 
 const MONTH_RX = /^\d{4}-(0[1-9]|1[0-2])$/;
 const METHODS = ["cash", "bkash", "nagad", "bank", "other"];
@@ -266,6 +267,7 @@ export const feeReminders = asyncHandler(async (req, res) => {
 // POST /api/fees/reminders/send  { parentId?: "..." }  (admin)
 // Sends an in-app reminder message to every parent with unpaid fees.
 export const sendFeeReminders = asyncHandler(async (req, res) => {
+  await assertMessagesAllowed(req.user.center);
   const center = req.user.center;
   const { parents } = await collectReminders(center);
   const centerDoc = await Center.findById(center).select("name");

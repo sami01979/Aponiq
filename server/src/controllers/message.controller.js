@@ -3,6 +3,7 @@ import User from "../models/User.js";
 import Student from "../models/Student.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { assertMessagesAllowed, getCenterPlan } from "../utils/planLimits.js";
 
 const MAX_BODY = 2000;
 
@@ -15,6 +16,9 @@ const cleanBody = (body) => {
 
 // GET /api/messages/unread -> number for the notification badge
 export const unreadCount = asyncHandler(async (req, res) => {
+  const plan = await getCenterPlan(req.user.center);
+  if (!plan.messages) return res.json({ success: true, count: 0 });
+
   const filter =
     req.user.role === "parent"
       ? { center: req.user.center, parent: req.user._id, senderRole: "admin", readByParent: false }
@@ -26,6 +30,7 @@ export const unreadCount = asyncHandler(async (req, res) => {
 
 // GET /api/messages/threads  (admin) -> every parent with the last message and unread count
 export const listThreads = asyncHandler(async (req, res) => {
+  await assertMessagesAllowed(req.user.center);
   const center = req.user.center;
 
   const parents = await User.find({ center, role: "parent", isActive: true })
@@ -78,6 +83,7 @@ export const listThreads = asyncHandler(async (req, res) => {
 // GET /api/messages/thread/:parentId   (admin: any parent, parent: "me" or own id)
 // Opening a thread marks the other side's messages as read.
 export const getThread = asyncHandler(async (req, res) => {
+  await assertMessagesAllowed(req.user.center);
   const center = req.user.center;
   let parentId;
 
@@ -113,6 +119,7 @@ export const getThread = asyncHandler(async (req, res) => {
 // POST /api/messages
 // admin: { parentId, body }. parent: { body } (goes to their own thread).
 export const sendMessage = asyncHandler(async (req, res) => {
+  await assertMessagesAllowed(req.user.center);
   const center = req.user.center;
   const body = cleanBody(req.body.body);
 

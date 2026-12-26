@@ -4,6 +4,7 @@ import {
   listBatches,
   getBatch,
   updateBatch,
+  deleteBatch,
   saveSlots,
   enrollStudent,
   batchStudents,
@@ -24,7 +25,8 @@ router.route("/").post(authorize("admin"), createBatch).get(authorize("admin", "
 router
   .route("/:id")
   .get(authorize("admin", "teacher"), getBatch)
-  .patch(authorize("admin"), updateBatch);
+  .patch(authorize("admin"), updateBatch)
+  .delete(authorize("admin"), deleteBatch);
 
 router.put("/:id/slots", authorize("admin"), saveSlots);
 router.post("/:id/enroll", authorize("admin"), enrollStudent);

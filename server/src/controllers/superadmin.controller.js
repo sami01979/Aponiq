@@ -11,7 +11,7 @@ export const overview = asyncHandler(async (req, res) => {
   const week = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-  const centers = await Center.find().select("status subscriptionEndsAt createdAt");
+  const centers = await Center.find().select("status subscriptionEndsAt createdAt plan");
   const stats = {
     total: centers.length,
     pending: 0,
@@ -19,11 +19,21 @@ export const overview = asyncHandler(async (req, res) => {
     suspended: 0,
     expiringSoon: 0,
     expired: 0,
+    paid: 0,
+    unpaid: 0,
+    unpaidAmount: 0,
     newLast30Days: 0,
   };
   centers.forEach((c) => {
     stats[c.status] += 1;
     if (c.createdAt && c.createdAt >= monthAgo) stats.newLast30Days += 1;
+    // Paid means the paid-until date is today or later
+    const paid = Boolean(c.subscriptionEndsAt && c.subscriptionEndsAt >= now);
+    if (paid) stats.paid += 1;
+    else {
+      stats.unpaid += 1;
+      stats.unpaidAmount += PLANS[c.plan]?.price || PLANS.basic.price;
+    }
     if (c.status === "active" && c.subscriptionEndsAt) {
       if (c.subscriptionEndsAt < now) stats.expired += 1;
       else if (c.subscriptionEndsAt <= week) stats.expiringSoon += 1;
@@ -37,8 +47,14 @@ export const overview = asyncHandler(async (req, res) => {
 
 // GET /api/superadmin/centers?status=pending
 export const listCenters = asyncHandler(async (req, res) => {
+  const now = new Date();
   const filter = {};
   if (req.query.status) filter.status = req.query.status;
+  // payment=paid: paid-until date is today or later. payment=unpaid: no date yet or the date has passed.
+  if (req.query.payment === "paid") filter.subscriptionEndsAt = { $gte: now };
+  if (req.query.payment === "unpaid") {
+    filter.$or = [{ subscriptionEndsAt: { $exists: false } }, { subscriptionEndsAt: null }, { subscriptionEndsAt: { $lt: now } }];
+  }
 
   const centers = await Center.find(filter).sort({ createdAt: -1 });
   const ids = centers.map((c) => c._id);
@@ -61,9 +77,13 @@ export const listCenters = asyncHandler(async (req, res) => {
     count: centers.length,
     centers: centers.map((c) => {
       const plan = PLANS[c.plan] ? c.plan : "basic";
+      const paid = Boolean(c.subscriptionEndsAt && c.subscriptionEndsAt >= now);
       return {
         ...c.toObject(),
         plan,
+        planLabel: PLANS[plan].label,
+        amount: PLANS[plan].price,
+        paymentStatus: paid ? "paid" : "unpaid",
         admin: adminByCenter[c._id] || null,
         studentCount: countByCenter[c._id] || 0,
         studentLimit: PLANS[plan].maxStudents,

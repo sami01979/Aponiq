@@ -5,19 +5,22 @@ import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { signToken, setAuthCookie } from "../utils/generateToken.js";
 import { assertCenterAccess } from "../utils/centerAccess.js";
+import { PLANS, PLAN_KEYS } from "../config/plans.js";
 
-const publicUser = (u, centerName) => ({
+const publicUser = (u, center) => ({
   id: u._id,
   center: u.center,
-  centerName,
+  centerName: center?.name,
+  centerPlan: PLANS[center?.plan] ? center.plan : "basic",
+  messagesEnabled: PLANS[center?.plan] ? PLANS[center.plan].messages : PLANS.basic.messages,
   name: u.name,
   phone: u.phone,
   email: u.email,
   role: u.role,
 });
 
-const centerNameOf = async (u) =>
-  u.center ? (await Center.findById(u.center).select("name"))?.name : undefined;
+const centerInfoOf = async (u) =>
+  u.center ? await Center.findById(u.center).select("name plan") : null;
 
 // POST /api/auth/register-center
 export const registerCenter = asyncHandler(async (req, res) => {
@@ -28,9 +31,16 @@ export const registerCenter = asyncHandler(async (req, res) => {
   }
   if (password.length < 6) throw new ApiError(400, "Password must be at least 6 characters");
   const cleanPhone = String(phone).trim();
+  if (!/^01\d{9}$/.test(cleanPhone)) {
+    throw new ApiError(400, "Phone number must be 11 digits and start with 01");
+  }
   if (await User.findOne({ phone: cleanPhone })) throw new ApiError(409, "Phone already registered");
 
-  const center = await Center.create({ name: String(centerName).trim(), phone: cleanPhone }); // status: pending
+  // The plan the center picked on the signup form. Pending centers keep it for the super admin to see.
+  const plan = req.body.plan === undefined || req.body.plan === "" ? "basic" : req.body.plan;
+  if (!PLAN_KEYS.includes(plan)) throw new ApiError(400, `plan must be one of: ${PLAN_KEYS.join(", ")}`);
+
+  const center = await Center.create({ name: String(centerName).trim(), phone: cleanPhone, plan }); // status: pending
   try {
     await User.create({
       center: center._id,
@@ -65,7 +75,7 @@ export const login = asyncHandler(async (req, res) => {
   await assertCenterAccess(user);
 
   setAuthCookie(res, signToken(user._id));
-  res.json({ success: true, user: publicUser(user, await centerNameOf(user)) });
+  res.json({ success: true, user: publicUser(user, await centerInfoOf(user)) });
 });
 
 // POST /api/auth/login-link   { token }
@@ -85,7 +95,7 @@ export const loginWithLink = asyncHandler(async (req, res) => {
   await User.updateOne({ _id: user._id }, { $unset: { loginTokenHash: 1, loginTokenExp: 1 } });
 
   setAuthCookie(res, signToken(user._id));
-  res.json({ success: true, user: publicUser(user, await centerNameOf(user)) });
+  res.json({ success: true, user: publicUser(user, await centerInfoOf(user)) });
 });
 
 // POST /api/auth/logout
@@ -96,7 +106,7 @@ export const logout = (req, res) => {
 
 // GET /api/auth/me
 export const me = asyncHandler(async (req, res) => {
-  res.json({ success: true, user: publicUser(req.user, await centerNameOf(req.user)) });
+  res.json({ success: true, user: publicUser(req.user, await centerInfoOf(req.user)) });
 });
 
 // PATCH /api/auth/me   { name?, phone?, email? }
@@ -121,7 +131,7 @@ export const updateMe = asyncHandler(async (req, res) => {
   if (email !== undefined) user.email = String(email).trim();
 
   await user.save();
-  res.json({ success: true, user: publicUser(user, await centerNameOf(user)) });
+  res.json({ success: true, user: publicUser(user, await centerInfoOf(user)) });
 });
 
 // POST /api/auth/change-password   { currentPassword, newPassword }
