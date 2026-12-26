@@ -26,6 +26,19 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener("aponiq:session-ended", onEnded);
   }, []);
 
+  // Pick up changes made by Aponiq support (for example a plan change) when the tab is focused again
+  useEffect(() => {
+    if (!user) return;
+    const onFocus = () => {
+      api
+        .get("/auth/me")
+        .then((res) => setUser(res.data.user))
+        .catch(() => {});
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [user]);
+
   const login = async (phone, password) => {
     const res = await api.post("/auth/login", { phone, password });
     setNotice("");

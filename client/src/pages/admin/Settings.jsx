@@ -6,6 +6,13 @@ import { dhakaDay } from "../../utils/date";
 const field =
   "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25";
 
+const PLAN_INFO = [
+  { key: "basic", name: "Basic", price: "৳750", features: ["4 batches", "Up to 50 students", "No messages to parents"] },
+  { key: "standard", name: "Standard", price: "৳1,500", features: ["8 batches", "Up to 150 students", "Messages to parents"] },
+  { key: "pro", name: "Pro", price: "৳3,000", features: ["35 batches", "More than 1,000 students", "Messages to parents"] },
+];
+const planOf = (key) => PLAN_INFO.find((p) => p.key === key) || PLAN_INFO[0];
+
 function Card({ title, subtitle, children }) {
   return (
     <section className="rounded-xl bg-white p-5 shadow sm:p-6">
@@ -49,6 +56,11 @@ export default function Settings() {
   const [centerInfo, setCenterInfo] = useState(null);
   const [centerNote, setCenterNote] = useState(null);
   const [savingCenter, setSavingCenter] = useState(false);
+
+  // Plan change request
+  const [planChoice, setPlanChoice] = useState("");
+  const [planNote, setPlanNote] = useState(null);
+  const [savingPlan, setSavingPlan] = useState(false);
 
   // Backup
   const [backupNote, setBackupNote] = useState(null);
@@ -128,6 +140,26 @@ export default function Settings() {
       setCenterNote({ type: "error", text: err.response?.data?.message || "Could not save the center" });
     } finally {
       setSavingCenter(false);
+    }
+  };
+
+  const requestPlan = async (plan) => {
+    setPlanNote(null);
+    setSavingPlan(true);
+    try {
+      const r = await api.patch("/center/plan-request", { plan });
+      setCenterInfo(r.data.center);
+      setPlanChoice("");
+      setPlanNote(
+        plan
+          ? { type: "ok", text: `Request sent for the ${planOf(plan).name} plan. Aponiq support will call you to finish the change and payment.` }
+          : { type: "ok", text: "Plan change request cancelled." }
+      );
+      await refresh();
+    } catch (err) {
+      setPlanNote({ type: "error", text: err.response?.data?.message || "Could not send the request" });
+    } finally {
+      setSavingPlan(false);
     }
   };
 
@@ -353,39 +385,92 @@ export default function Settings() {
           </div>
         </Card>
 
-        <Card title="Your plan" subtitle="Set when your center was approved.">
+        <Card title="Your plan" subtitle="Change your plan up or down. Aponiq support approves the change.">
           <div className="flex items-center gap-3">
-            <span className="rounded-full bg-indigo-50 px-3 py-1 text-sm font-semibold capitalize text-indigo-700">
-              {centerInfo?.plan || "basic"} plan
+            <span className="rounded-full bg-indigo-50 px-3 py-1 text-sm font-semibold text-indigo-700">
+              {planOf(centerInfo?.plan).name} plan
             </span>
             <span className="text-sm text-gray-500">
               Center status: <span className="font-medium capitalize text-gray-700">{centerInfo?.status || "-"}</span>
             </span>
           </div>
           <ul className="mt-3 space-y-1 text-sm text-gray-600">
-            {centerInfo?.plan === "pro" ? (
+            {planOf(centerInfo?.plan).features.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+
+          <div className="mt-4 border-t border-gray-100 pt-4">
+            <Note note={planNote} />
+            {centerInfo?.requestedPlan ? (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+                <p>
+                  You asked to change to the <strong>{planOf(centerInfo.requestedPlan).name}</strong> plan. Aponiq support
+                  will contact you to finish the change and payment.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => requestPlan(null)}
+                  disabled={savingPlan}
+                  className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+                >
+                  {savingPlan ? "Please wait..." : "Cancel request"}
+                </button>
+              </div>
+            ) : centerInfo?.status === "active" ? (
               <>
-                <li>35 batches</li>
-                <li>More than 1,000 students</li>
-                <li>Messages to parents</li>
-              </>
-            ) : centerInfo?.plan === "standard" ? (
-              <>
-                <li>8 batches</li>
-                <li>Up to 150 students</li>
-                <li>Messages to parents</li>
+                <span className="mb-1.5 block text-sm font-medium text-gray-700">Change plan</span>
+                <div className="space-y-2" role="radiogroup" aria-label="New plan">
+                  {PLAN_INFO.filter((p) => p.key !== planOf(centerInfo?.plan).key).map((p) => {
+                    const on = planChoice === p.key;
+                    return (
+                      <button
+                        key={p.key}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setPlanChoice(p.key)}
+                        className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
+                          on
+                            ? "border-indigo-600 bg-indigo-50 ring-2 ring-indigo-500/25"
+                            : "border-gray-200 bg-white hover:border-indigo-300"
+                        }`}
+                      >
+                        <span
+                          className={`grid size-4 shrink-0 place-items-center rounded-full border ${
+                            on ? "border-indigo-600 bg-indigo-600" : "border-gray-300"
+                          }`}
+                        >
+                          {on && <span className="size-1.5 rounded-full bg-white" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold text-gray-900">{p.name}</span>
+                          <span className="block text-xs text-gray-500">{p.features.join(" · ")}</span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className="block text-sm font-bold text-indigo-700">{p.price}</span>
+                          <span className="block text-[11px] text-gray-500">per month</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => requestPlan(planChoice)}
+                  disabled={!planChoice || savingPlan}
+                  className="mt-3 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  {savingPlan ? "Sending..." : planChoice ? `Request ${planOf(planChoice).name} plan` : "Pick a plan first"}
+                </button>
+                <p className="mt-2 text-xs text-gray-500">
+                  Your new plan starts after Aponiq support approves it. Existing students and batches stay.
+                </p>
               </>
             ) : (
-              <>
-                <li>4 batches</li>
-                <li>Up to 50 students</li>
-                <li>No messages to parents</li>
-              </>
+              <p className="text-sm text-gray-500">You can change the plan after your center is approved.</p>
             )}
-          </ul>
-          <p className="mt-3 text-sm text-gray-500">
-            To move to a bigger plan, contact Aponiq support.
-          </p>
+          </div>
         </Card>
       </div>
     </div>

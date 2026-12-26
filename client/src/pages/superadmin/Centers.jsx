@@ -8,6 +8,7 @@ import {
   GraduationCap,
   Phone,
   PlusCircle,
+  RefreshCw,
   Search,
   ShieldOff,
   StickyNote,
@@ -58,6 +59,7 @@ const STAT_CARDS = [
   { key: "paid", label: "Paid", icon: BadgeCheck, tone: "bg-emerald-50 text-emerald-700", view: "paid" },
   { key: "unpaid", label: "Unpaid", icon: Wallet, tone: "bg-red-50 text-red-700", view: "unpaid" },
   { key: "pending", label: "Pending approval", icon: PlusCircle, tone: "bg-amber-50 text-amber-700", view: "pending" },
+  { key: "planRequests", label: "Plan change requests", icon: RefreshCw, tone: "bg-amber-50 text-amber-700", view: "planRequests" },
   { key: "active", label: "Active", icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700", view: "active" },
   { key: "suspended", label: "Suspended", icon: ShieldOff, tone: "bg-red-50 text-red-700", view: "suspended" },
   { key: "expiringSoon", label: "Ending in 7 days", icon: Clock, tone: "bg-orange-50 text-orange-700" },
@@ -69,6 +71,7 @@ const FILTERS = [
   { value: "paid", label: "Paid" },
   { value: "unpaid", label: "Unpaid" },
   { value: "pending", label: "Pending" },
+  { value: "planRequests", label: "Plan requests" },
   { value: "active", label: "Active" },
   { value: "suspended", label: "Suspended" },
 ];
@@ -85,8 +88,14 @@ export default function Centers() {
   const [saving, setSaving] = useState(false);
 
   const load = () => {
-    // "paid"/"unpaid" filter by the paid-until date. The rest filter by center status.
-    const params = view === "paid" || view === "unpaid" ? { payment: view } : { status: view || undefined };
+    // "paid"/"unpaid" filter by the paid-until date. "planRequests" filters by open plan change requests.
+    // The rest filter by center status.
+    const params =
+      view === "paid" || view === "unpaid"
+        ? { payment: view }
+        : view === "planRequests"
+          ? { planRequest: 1 }
+          : { status: view || undefined };
     api
       .get("/superadmin/centers", { params })
       .then((r) => setCenters(r.data.centers))
@@ -219,6 +228,19 @@ export default function Centers() {
         </button>
       )}
 
+      {stats && stats.planRequests > 0 && view !== "planRequests" && (
+        <button
+          type="button"
+          onClick={() => setView("planRequests")}
+          className="mb-3 flex w-full items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-left text-sm text-amber-800 hover:bg-amber-100"
+        >
+          <RefreshCw size={16} className="shrink-0" />
+          <span className="flex-1">
+            {stats.planRequests} center{stats.planRequests > 1 ? "s" : ""} asked for a plan change. Tap to see {stats.planRequests > 1 ? "them" : "it"}.
+          </span>
+        </button>
+      )}
+
       {stats && stats.expired > 0 && (
         <div className="mb-3 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
           <ShieldOff size={16} className="shrink-0" />
@@ -270,9 +292,11 @@ export default function Centers() {
                 ? "No paid centers yet"
                 : view === "unpaid"
                   ? "Every center is paid up. Good."
-                  : view
-                    ? `No ${view} centers`
-                    : "No centers yet"}
+                  : view === "planRequests"
+                    ? "No plan change requests"
+                    : view
+                      ? `No ${view} centers`
+                      : "No centers yet"}
           </p>
           {search && (
             <button type="button" onClick={() => setSearch("")} className="mt-2 text-sm font-medium text-indigo-700 hover:underline">
@@ -290,6 +314,8 @@ export default function Centers() {
           const limit = c.studentLimit;
           const pct = limit ? Math.min(100, Math.round((c.studentCount / limit) * 100)) : 0;
           const nearLimit = limit && c.studentCount >= limit * 0.9;
+          const chosen = PLAN_OPTIONS.find((p) => p.key === c.plan);
+          const wanted = PLAN_OPTIONS.find((p) => p.key === c.requestedPlan);
 
           return (
             <article key={c._id} className="flex flex-col rounded-2xl bg-white p-5 shadow">
@@ -314,11 +340,33 @@ export default function Centers() {
                     <Wallet size={15} className="shrink-0" />
                     Wants {c.planLabel || c.plan} plan · {taka(c.amount)} / month
                   </p>
-                  {PLAN_OPTIONS.find((p) => p.key === c.plan) && (
-                    <p className="mt-1 pl-6 text-xs text-amber-800">
-                      {planSummary(PLAN_OPTIONS.find((p) => p.key === c.plan))}
-                    </p>
-                  )}
+                  {chosen && <p className="mt-1 pl-6 text-xs text-amber-800">{planSummary(chosen)}</p>}
+                </div>
+              )}
+
+              {c.status !== "pending" && c.requestedPlan && (
+                <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <p className="flex items-center gap-2 font-medium">
+                    <Wallet size={15} className="shrink-0" />
+                    Wants to change {c.planLabel} → {c.requestedPlanLabel} · {taka(c.requestedAmount)} / month
+                  </p>
+                  {wanted && <p className="mt-1 pl-6 text-xs text-amber-800">{planSummary(wanted)}</p>}
+                  <div className="mt-2 flex flex-wrap gap-2 pl-6">
+                    <button
+                      type="button"
+                      onClick={() => patch(c._id, { plan: c.requestedPlan }).catch(() => {})}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      Approve change
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => patch(c._id, { requestedPlan: null }).catch(() => {})}
+                      className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Decline
+                    </button>
+                  </div>
                 </div>
               )}
 
