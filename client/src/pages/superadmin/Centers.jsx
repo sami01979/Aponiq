@@ -137,12 +137,9 @@ export default function Centers() {
       subscriptionEndsAt: value ? new Date(`${value}T23:59:59+06:00`).toISOString() : null,
     }).catch(() => {});
 
+  // Approving gives the center admin login. Paid days start only after a plan payment is approved.
   const activate = (c) => {
-    const body = { status: "active" };
-    if (!c.subscriptionEndsAt || new Date(c.subscriptionEndsAt) < new Date()) {
-      body.subscriptionEndsAt = addDays(c, 30);
-    }
-    patch(c._id, body).catch(() => {});
+    patch(c._id, { status: "active" }).catch(() => {});
   };
 
   const suspend = (c) => {
@@ -341,6 +338,10 @@ export default function Centers() {
                     Wants {c.planLabel || c.plan} plan · {taka(c.amount)} / month
                   </p>
                   {chosen && <p className="mt-1 pl-6 text-xs text-amber-800">{planSummary(chosen)}</p>}
+                  <p className="mt-2 pl-6 text-xs text-amber-800">
+                    Approve gives the admin login. Features stay locked until you approve their plan payment under
+                    Payments.
+                  </p>
                 </div>
               )}
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import api from "../../api/axios";
+import Modal from "../../components/Modal";
 import { useAuth } from "../../context/AuthContext";
 import { dhakaDay } from "../../utils/date";
 
@@ -12,6 +13,21 @@ const PLAN_INFO = [
   { key: "pro", name: "Pro", price: "৳3,000", features: ["35 batches", "More than 1,000 students", "Messages to parents"] },
 ];
 const planOf = (key) => PLAN_INFO.find((p) => p.key === key) || PLAN_INFO[0];
+
+const APP = { bkash: "bKash", nagad: "Nagad" };
+const REQ_BADGE = {
+  pending: "bg-amber-100 text-amber-800",
+  approved: "bg-green-100 text-green-700",
+  declined: "bg-red-100 text-red-700",
+  cancelled: "bg-gray-100 text-gray-600",
+};
+const paySteps = (app, type) =>
+  [
+    `1. Open ${app} and choose ${type === "merchant" ? '"Payment"' : '"Send Money"'}.`,
+    "2. Enter the number above and the amount.",
+    "3. Confirm with your PIN. You will get a message with the TrxID.",
+    "4. Come back here and send the TrxID.",
+  ].join("\n");
 
 function Card({ title, subtitle, children }) {
   return (
@@ -57,10 +73,25 @@ export default function Settings() {
   const [centerNote, setCenterNote] = useState(null);
   const [savingCenter, setSavingCenter] = useState(false);
 
+  // Payment numbers for parents (bKash / Nagad)
+  const [pay, setPay] = useState({ bkashNumber: "", bkashType: "personal", nagadNumber: "", nagadType: "personal" });
+  const [payNote, setPayNote] = useState(null);
+  const [savingPay, setSavingPay] = useState(false);
+
   // Plan change request
   const [planChoice, setPlanChoice] = useState("");
   const [planNote, setPlanNote] = useState(null);
   const [savingPlan, setSavingPlan] = useState(false);
+
+  // Plan fee payment to Aponiq
+  const [bill, setBill] = useState(null); // { plan, planLabel, amount, subscriptionEndsAt, payTo, requests }
+  const [billNote, setBillNote] = useState(null);
+  const [payMethod, setPayMethod] = useState(null);
+  const [paySender, setPaySender] = useState("");
+  const [payTrx, setPayTrx] = useState("");
+  const [payError, setPayError] = useState("");
+  const [payCopied, setPayCopied] = useState(false);
+  const [payBusy, setPayBusy] = useState(false);
 
   // Backup
   const [backupNote, setBackupNote] = useState(null);
@@ -72,6 +103,16 @@ export default function Settings() {
     if (user) setProfile({ name: user.name || "", phone: user.phone || "", email: user.email || "" });
   }, [user]);
 
+  const loadBill = () =>
+    api
+      .get("/center-payments")
+      .then((r) => setBill(r.data))
+      .catch(() => {});
+
+  useEffect(() => {
+    loadBill();
+  }, []);
+
   useEffect(() => {
     api
       .get("/center")
@@ -81,6 +122,12 @@ export default function Settings() {
           name: r.data.center.name || "",
           phone: r.data.center.phone || "",
           address: r.data.center.address || "",
+        });
+        setPay({
+          bkashNumber: r.data.center.bkashNumber || "",
+          bkashType: r.data.center.bkashType || "personal",
+          nagadNumber: r.data.center.nagadNumber || "",
+          nagadType: r.data.center.nagadType || "personal",
         });
       })
       .catch(() => setCenterInfo(null));
@@ -143,6 +190,35 @@ export default function Settings() {
     }
   };
 
+  const savePay = async (e) => {
+    e.preventDefault();
+    setPayNote(null);
+    const bkashNumber = pay.bkashNumber.trim();
+    const nagadNumber = pay.nagadNumber.trim();
+    if ((bkashNumber && !/^01\d{9}$/.test(bkashNumber)) || (nagadNumber && !/^01\d{9}$/.test(nagadNumber))) {
+      setPayNote({ type: "error", text: "A payment number must be 11 digits and start with 01." });
+      return;
+    }
+    setSavingPay(true);
+    try {
+      const r = await api.patch("/center", {
+        bkashNumber,
+        bkashType: pay.bkashType,
+        nagadNumber,
+        nagadType: pay.nagadType,
+      });
+      setCenterInfo(r.data.center);
+      setPayNote({
+        type: "ok",
+        text: bkashNumber || nagadNumber ? "Payment numbers saved. Parents can now pay from the app." : "Payment numbers removed. Parents will pay at the center.",
+      });
+    } catch (err) {
+      setPayNote({ type: "error", text: err.response?.data?.message || "Could not save the payment numbers" });
+    } finally {
+      setSavingPay(false);
+    }
+  };
+
   const requestPlan = async (plan) => {
     setPlanNote(null);
     setSavingPlan(true);
@@ -160,6 +236,60 @@ export default function Settings() {
       setPlanNote({ type: "error", text: err.response?.data?.message || "Could not send the request" });
     } finally {
       setSavingPlan(false);
+    }
+  };
+
+  const openPlanPay = (m) => {
+    setPayMethod(m);
+    setPaySender("");
+    setPayTrx("");
+    setPayError("");
+    setPayCopied(false);
+  };
+
+  const copyPlanNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(bill.payTo[payMethod].number);
+      setPayCopied(true);
+    } catch {
+      setPayError("Could not copy the number. Write it down.");
+    }
+  };
+
+  const submitPlanPay = async (e) => {
+    e.preventDefault();
+    setPayError("");
+    setPayBusy(true);
+    try {
+      await api.post("/center-payments", {
+        method: payMethod,
+        senderNumber: paySender.trim(),
+        trxId: payTrx.trim(),
+      });
+      setPayMethod(null);
+      setBillNote({
+        type: "ok",
+        text: "Payment sent. Aponiq will check the account. Your paid-until date changes after approval.",
+      });
+      await loadBill();
+    } catch (err) {
+      setPayError(err.response?.data?.message || "Could not send the payment");
+    } finally {
+      setPayBusy(false);
+    }
+  };
+
+  const cancelPlanPay = async (r) => {
+    const ok = window.confirm(
+      "Cancel this payment request? If you already sent the money, Aponiq will not refund it automatically. You can send the TrxID again after the cancel."
+    );
+    if (!ok) return;
+    setBillNote(null);
+    try {
+      await api.delete(`/center-payments/${r._id}`);
+      await loadBill();
+    } catch (err) {
+      setBillNote({ type: "error", text: err.response?.data?.message || "Could not cancel the request" });
     }
   };
 
@@ -215,6 +345,11 @@ export default function Settings() {
       setRestoring(false);
     }
   };
+
+  const pendingPlanPay = bill?.requests?.find((r) => r.status === "pending");
+  const lastPlanPay = bill?.requests?.[0];
+  const planMethods = bill ? ["bkash", "nagad"].filter((m) => bill.payTo?.[m]) : [];
+  const planTarget = payMethod && bill ? bill.payTo[payMethod] : null;
 
   return (
     <div>
@@ -354,6 +489,55 @@ export default function Settings() {
         </Card>
 
         <Card
+          title="Payment numbers for parents"
+          subtitle="Parents send fees to these numbers, then send the TrxID. You check your account and approve."
+        >
+          <form onSubmit={savePay} className="space-y-4">
+            <Note note={payNote} />
+            {[
+              ["bkash", "bKash"],
+              ["nagad", "Nagad"],
+            ].map(([key, label]) => (
+              <div key={key} className="grid gap-2 sm:grid-cols-[1fr_9.5rem]">
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium text-gray-700">{label} number</span>
+                  <input
+                    className={field}
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={11}
+                    placeholder="Leave empty to turn off"
+                    value={pay[`${key}Number`]}
+                    onChange={(e) => setPay({ ...pay, [`${key}Number`]: e.target.value })}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium text-gray-700">Account type</span>
+                  <select
+                    className={field}
+                    value={pay[`${key}Type`]}
+                    onChange={(e) => setPay({ ...pay, [`${key}Type`]: e.target.value })}
+                  >
+                    <option value="personal">Personal</option>
+                    <option value="merchant">Merchant</option>
+                  </select>
+                </label>
+              </div>
+            ))}
+            <p className="text-xs text-gray-500">
+              Parents use "Send Money" for a Personal number and "Payment" for a Merchant number. The app shows the right
+              steps. If both numbers are empty, parents see "pay at the center".
+            </p>
+            <button
+              disabled={savingPay}
+              className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {savingPay ? "Saving..." : "Save payment numbers"}
+            </button>
+          </form>
+        </Card>
+
+        <Card
           title="Backup and restore"
           subtitle="Download a copy of your center data. If data is lost, restore it from the file."
         >
@@ -383,6 +567,106 @@ export default function Settings() {
               replaces the current data of your center. Logins and passwords do not change.
             </p>
           </div>
+        </Card>
+
+        <Card
+          title="Pay plan fee"
+          subtitle="Send one month (30 days) of your plan fee to Aponiq by bKash or Nagad. Aponiq support checks it and adds the days."
+        >
+          {bill === null ? (
+            <p className="text-sm text-gray-500">Could not load the plan payment details.</p>
+          ) : (
+            <>
+              <Note note={billNote} />
+              <div className="grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-3 text-sm">
+                <div>
+                  <p className="text-xs text-gray-500">Plan</p>
+                  <p className="font-medium">
+                    {bill.planLabel} · ৳{Number(bill.amount).toLocaleString("en-IN")} / month
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500">Paid until</p>
+                  <p className="font-medium">
+                    {bill.subscriptionEndsAt ? new Date(bill.subscriptionEndsAt).toLocaleDateString() : "Not set yet"}
+                  </p>
+                </div>
+              </div>
+
+              {pendingPlanPay ? (
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  <div className="font-semibold">Waiting for Aponiq to check your payment</div>
+                  <p className="mt-1 text-xs">
+                    You sent ৳{Number(pendingPlanPay.amount).toLocaleString("en-IN")} by {APP[pendingPlanPay.method]} · TrxID{" "}
+                    <span className="font-mono">{pendingPlanPay.trxId}</span>
+                  </p>
+                  <p className="mt-0.5 text-xs">Your paid-until date changes after Aponiq approves it.</p>
+                  <button
+                    type="button"
+                    onClick={() => cancelPlanPay(pendingPlanPay)}
+                    className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                  >
+                    Cancel request
+                  </button>
+                </div>
+              ) : planMethods.length > 0 ? (
+                <div className="mt-4">
+                  <div className="flex flex-wrap gap-2">
+                    {planMethods.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => openPlanPay(m)}
+                        className="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                      >
+                        Pay with {APP[m]}
+                      </button>
+                    ))}
+                  </div>
+                  {lastPlanPay?.status === "declined" && (
+                    <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                      <div className="font-semibold">Your last payment was declined.</div>
+                      <p className="mt-1">Reason: {lastPlanPay.reason}</p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-4 text-sm text-gray-500">
+                  Aponiq has not added a payment number yet. Support will contact you for payment.
+                </p>
+              )}
+
+              {bill.requests.length > 0 && (
+                <div className="mt-4 border-t border-gray-100 pt-3">
+                  <div className="text-xs font-semibold text-gray-500">Payment history</div>
+                  <ul className="mt-1.5 space-y-1.5 text-xs text-gray-600">
+                    {bill.requests.map((r) => {
+                      const amount = r.status === "approved" && r.recordedAmount != null ? r.recordedAmount : r.amount;
+                      return (
+                        <li key={r._id}>
+                          <div className="flex items-center justify-between gap-2">
+                            <span>
+                              ৳{Number(amount).toLocaleString("en-IN")}, {APP[r.method]}
+                            </span>
+                            <span className={`rounded-full px-2 py-0.5 font-semibold capitalize ${REQ_BADGE[r.status] || REQ_BADGE.cancelled}`}>
+                              {r.status}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 text-gray-400">
+                            <span className="font-mono">{r.trxId}</span>
+                            <span>{new Date(r.createdAt).toLocaleDateString()}</span>
+                          </div>
+                          {r.status === "declined" && r.reason && (
+                            <div className="text-red-600">Reason: {r.reason}</div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
         </Card>
 
         <Card title="Your plan" subtitle="Change your plan up or down. Aponiq support approves the change.">
@@ -473,6 +757,72 @@ export default function Settings() {
           </div>
         </Card>
       </div>
+
+      {planTarget && bill && (
+        <Modal title={`Pay ${bill.planLabel} plan fee`} onClose={() => !payBusy && setPayMethod(null)}>
+          <div className="mt-1 rounded-2xl bg-indigo-50 p-4">
+            <div className="text-xs text-gray-600">Amount to pay</div>
+            <div className="text-2xl font-bold text-indigo-900">৳{Number(bill.amount).toLocaleString("en-IN")}</div>
+            <div className="mt-3 text-xs text-gray-600">Pay to this number</div>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <span className="font-mono text-xl font-bold tracking-wide text-gray-900">{planTarget.number}</span>
+              <button
+                type="button"
+                onClick={copyPlanNumber}
+                className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 shadow-sm hover:bg-indigo-100"
+              >
+                {payCopied ? "Copied" : "Copy number"}
+              </button>
+            </div>
+            <div className="mt-1 text-xs text-gray-600">
+              {APP[payMethod]} · {planTarget.type === "merchant" ? "Merchant account" : "Personal account"}
+            </div>
+            <p className="mt-3 whitespace-pre-line text-xs leading-relaxed text-amber-900">
+              {paySteps(APP[payMethod], planTarget.type)}
+            </p>
+          </div>
+
+          <form onSubmit={submitPlanPay} className="mt-4 space-y-3">
+            {payError && (
+              <div role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-600">
+                {payError}
+              </div>
+            )}
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium text-gray-700">Number you paid from</span>
+              <input
+                className={field}
+                type="tel"
+                inputMode="numeric"
+                maxLength={11}
+                placeholder="01XXXXXXXXX"
+                value={paySender}
+                onChange={(e) => setPaySender(e.target.value)}
+                required
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium text-gray-700">TrxID</span>
+              <input
+                className={field}
+                placeholder="For example 9F7HD2K1"
+                value={payTrx}
+                onChange={(e) => setPayTrx(e.target.value)}
+                required
+              />
+            </label>
+            <button
+              disabled={payBusy}
+              className="w-full rounded-xl bg-indigo-600 py-2.5 font-semibold text-white disabled:opacity-60"
+            >
+              {payBusy ? "Sending..." : "Send payment for checking"}
+            </button>
+          </form>
+          <p className="mt-3 text-xs text-gray-500">
+            Send the payment first. Then send the TrxID here. Aponiq adds 30 days after it checks the account.
+          </p>
+        </Modal>
+      )}
     </div>
   );
 }

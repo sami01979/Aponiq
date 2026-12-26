@@ -29,6 +29,7 @@ import ParentNotices from "./pages/parent/ParentNotices";
 import ParentMessages from "./pages/parent/ParentMessages";
 import NotFound from "./pages/NotFound";
 import Centers from "./pages/superadmin/Centers";
+import CenterPayments from "./pages/superadmin/Payments";
 import SuperAdminSettings from "./pages/superadmin/Settings";
 
 function RootRedirect() {
@@ -107,6 +108,7 @@ export default function App() {
         "superadmin",
         <>
           <Route index element={<Centers />} />
+          <Route path="payments" element={<CenterPayments />} />
           <Route path="account" element={<SuperAdminSettings />} />
         </>
       )}

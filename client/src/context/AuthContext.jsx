@@ -35,8 +35,19 @@ export function AuthProvider({ children }) {
         .then((res) => setUser(res.data.user))
         .catch(() => {});
     };
+    // The API said the center is locked: reload the user so the pay screen shows
+    const onLocked = () => {
+      api
+        .get("/auth/me")
+        .then((res) => setUser(res.data.user))
+        .catch(() => {});
+    };
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    window.addEventListener("aponiq:payment-required", onLocked);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("aponiq:payment-required", onLocked);
+    };
   }, [user]);
 
   const login = async (phone, password) => {

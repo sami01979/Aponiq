@@ -18,6 +18,10 @@ api.interceptors.response.use(
     if (ended && !silent) {
       window.dispatchEvent(new CustomEvent("aponiq:session-ended", { detail: response?.data?.message || "" }));
     }
+    // Center became locked (plan fee unpaid): reload the user so the pay screen shows
+    if (response?.data?.code === "PAYMENT_REQUIRED") {
+      window.dispatchEvent(new CustomEvent("aponiq:payment-required"));
+    }
     return Promise.reject(error);
   }
 );

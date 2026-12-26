@@ -41,9 +41,21 @@ export default function SuperAdminSettings() {
   const [pwNote, setPwNote] = useState(null);
   const [savingPw, setSavingPw] = useState(false);
 
+  // Payment numbers where centers send their plan fee
+  const [pay, setPay] = useState({ bkashNumber: "", bkashType: "personal", nagadNumber: "", nagadType: "personal" });
+  const [payNote, setPayNote] = useState(null);
+  const [savingPay, setSavingPay] = useState(false);
+
   useEffect(() => {
     if (user) setProfile({ name: user.name || "", phone: user.phone || "" });
   }, [user]);
+
+  useEffect(() => {
+    api
+      .get("/center-payments/settings")
+      .then((r) => setPay(r.data.settings))
+      .catch(() => {});
+  }, []);
 
   const saveProfile = async (e) => {
     e.preventDefault();
@@ -83,6 +95,35 @@ export default function SuperAdminSettings() {
     }
   };
 
+  const savePay = async (e) => {
+    e.preventDefault();
+    setPayNote(null);
+    const bkashNumber = pay.bkashNumber.trim();
+    const nagadNumber = pay.nagadNumber.trim();
+    if ((bkashNumber && !/^01\d{9}$/.test(bkashNumber)) || (nagadNumber && !/^01\d{9}$/.test(nagadNumber))) {
+      setPayNote({ type: "error", text: "A payment number must be 11 digits and start with 01." });
+      return;
+    }
+    setSavingPay(true);
+    try {
+      const r = await api.patch("/center-payments/settings", {
+        bkashNumber,
+        bkashType: pay.bkashType,
+        nagadNumber,
+        nagadType: pay.nagadType,
+      });
+      setPay(r.data.settings);
+      setPayNote({
+        type: "ok",
+        text: bkashNumber || nagadNumber ? "Payment numbers saved. Centers can now pay their plan fee from the app." : "Payment numbers removed. Centers will not see a pay button.",
+      });
+    } catch (err) {
+      setPayNote({ type: "error", text: err.response?.data?.message || "Could not save the payment numbers" });
+    } finally {
+      setSavingPay(false);
+    }
+  };
+
   return (
     <div>
       <h1 className="font-display text-2xl font-semibold">Account</h1>
@@ -116,6 +157,55 @@ export default function SuperAdminSettings() {
               className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
             >
               {savingProfile ? "Saving..." : "Save profile"}
+            </button>
+          </form>
+        </Card>
+
+        <Card
+          title="Payment numbers for centers"
+          subtitle="Center admins send their monthly plan fee to these numbers, then send the TrxID. You check the account and approve in Payments."
+        >
+          <form onSubmit={savePay} className="space-y-4">
+            <Note note={payNote} />
+            {[
+              ["bkash", "bKash"],
+              ["nagad", "Nagad"],
+            ].map(([key, label]) => (
+              <div key={key} className="grid gap-2 sm:grid-cols-[1fr_9.5rem]">
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium text-gray-700">{label} number</span>
+                  <input
+                    className={field}
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={11}
+                    placeholder="Leave empty to turn off"
+                    value={pay[`${key}Number`]}
+                    onChange={(e) => setPay({ ...pay, [`${key}Number`]: e.target.value })}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium text-gray-700">Account type</span>
+                  <select
+                    className={field}
+                    value={pay[`${key}Type`]}
+                    onChange={(e) => setPay({ ...pay, [`${key}Type`]: e.target.value })}
+                  >
+                    <option value="personal">Personal</option>
+                    <option value="merchant">Merchant</option>
+                  </select>
+                </label>
+              </div>
+            ))}
+            <p className="text-xs text-gray-500">
+              Centers use "Send Money" for a Personal number and "Payment" for a Merchant number. The app shows the right
+              steps. If both numbers are empty, centers see a message to contact support.
+            </p>
+            <button
+              disabled={savingPay}
+              className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {savingPay ? "Saving..." : "Save payment numbers"}
             </button>
           </form>
         </Card>

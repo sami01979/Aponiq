@@ -8,6 +8,7 @@ import Pagination from "../../components/Pagination";
 import { dhakaDay } from "../../utils/date";
 import { downloadCsv } from "../../utils/csv";
 import { waHref } from "../../utils/whatsapp";
+import { notifyPayments } from "../../hooks/usePendingPayments";
 
 const money = (n) => `Tk ${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -63,6 +64,16 @@ export default function Fees() {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // parent payments waiting for the center to check
+  const [pending, setPending] = useState([]);
+  const [approveReq, setApproveReq] = useState(null);
+  const [approveAmount, setApproveAmount] = useState("");
+  const [approveError, setApproveError] = useState("");
+  const [declineReq, setDeclineReq] = useState(null);
+  const [declineReason, setDeclineReason] = useState("");
+  const [declineError, setDeclineError] = useState("");
+  const [reviewing, setReviewing] = useState(false);
 
   // fee reminders
   const [remOpen, setRemOpen] = useState(false);
@@ -155,6 +166,69 @@ export default function Fees() {
     api.get("/batches").then((r) => setBatches(r.data.batches));
   }, []);
 
+  const loadPending = () =>
+    api
+      .get("/payments", { params: { status: "pending" } })
+      .then((r) => setPending(r.data.requests))
+      .catch(() => {});
+
+  useEffect(() => {
+    loadPending();
+  }, []);
+
+  const openApprove = (r) => {
+    setApproveReq(r);
+    setApproveAmount(String(r.amount));
+    setApproveError("");
+  };
+
+  const submitApprove = async (e) => {
+    e.preventDefault();
+    setApproveError("");
+    setReviewing(true);
+    try {
+      await api.patch(`/payments/${approveReq._id}/approve`, { amount: Number(approveAmount) });
+      setNotice(
+        `Payment recorded for ${approveReq.student?.name || "the student"}. Open the fee to see the receipt in payment history.`
+      );
+      setApproveReq(null);
+      load();
+      loadPending();
+      notifyPayments();
+    } catch (err) {
+      setApproveError(err.response?.data?.message || "Failed to record the payment");
+    } finally {
+      setReviewing(false);
+    }
+  };
+
+  const openDecline = (r) => {
+    setDeclineReq(r);
+    setDeclineReason("");
+    setDeclineError("");
+  };
+
+  const submitDecline = async (e) => {
+    e.preventDefault();
+    setDeclineError("");
+    if (!declineReason.trim()) {
+      setDeclineError("Write a short reason so the parent knows why.");
+      return;
+    }
+    setReviewing(true);
+    try {
+      await api.patch(`/payments/${declineReq._id}/decline`, { reason: declineReason.trim() });
+      setNotice("Payment request declined. The parent can see your reason.");
+      setDeclineReq(null);
+      loadPending();
+      notifyPayments();
+    } catch (err) {
+      setDeclineError(err.response?.data?.message || "Failed to decline the request");
+    } finally {
+      setReviewing(false);
+    }
+  };
+
   useEffect(() => {
     if (month) load();
   }, [month, status, batchId, page]);
@@ -196,6 +270,7 @@ export default function Fees() {
       setPayFee(null);
       setReceipt({ feeId, paymentIndex });
       load();
+      loadPending();
     } catch (err) {
       setError(err.response?.data?.message || "Failed to record payment");
     } finally {
@@ -232,6 +307,76 @@ export default function Fees() {
       </div>
 
       {notice && <div className="bg-indigo-50 text-indigo-700 text-sm rounded-lg p-3 mb-4">{notice}</div>}
+
+      {pending.length > 0 && (
+        <section className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <h2 className="font-semibold text-amber-950">Parent payments to check ({pending.length})</h2>
+          <p className="mt-0.5 text-xs text-amber-800">
+            Check your bKash/Nagad account first. Then approve the money that arrived, or decline with a reason.
+          </p>
+          <ul className="mt-3 space-y-3">
+            {pending.map((r) => {
+              const remaining = r.fee ? r.fee.amount - r.fee.paid : 0;
+              return (
+                <li key={r._id} className="rounded-xl border border-amber-100 bg-white p-3 text-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="font-semibold">
+                        {r.student?.name || "Student"}{" "}
+                        <span className="font-normal text-gray-400">{r.student?.studentId}</span>
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        {r.fee?.month} · Parent: {r.parent?.name || "-"}
+                        {r.parent?.phone ? ` · ${r.parent.phone}` : ""}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold">{money(r.amount)}</div>
+                      <div className="text-xs text-gray-500">sent by {r.method}</div>
+                    </div>
+                  </div>
+                  <div className="mt-2 grid gap-1 text-xs text-gray-600 sm:grid-cols-2">
+                    <div>
+                      From: <span className="font-medium text-gray-800">{r.senderNumber}</span>
+                    </div>
+                    <div>
+                      TrxID: <span className="font-mono font-semibold text-gray-800">{r.trxId}</span>
+                    </div>
+                    <div className="sm:col-span-2">
+                      Fee: {money(r.fee?.amount || 0)} · Paid {money(r.fee?.paid || 0)} · Remaining {money(remaining)}
+                    </div>
+                  </div>
+                  {r.wasDeclined && (
+                    <p className="mt-2 rounded-lg bg-red-50 px-2 py-1.5 text-xs text-red-700">
+                      This TrxID was declined before. Check carefully.
+                    </p>
+                  )}
+                  {remaining <= 0 && (
+                    <p className="mt-2 rounded-lg bg-red-50 px-2 py-1.5 text-xs text-red-700">
+                      This fee has no due left. It may have been paid in cash. Decline this request.
+                    </p>
+                  )}
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      onClick={() => openApprove(r)}
+                      disabled={remaining <= 0}
+                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      onClick={() => openDecline(r)}
+                      className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      Decline
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
         <Card label="Billed" value={totals.billed} />
@@ -411,6 +556,80 @@ export default function Fees() {
           paymentIndex={receipt.paymentIndex}
           onClose={() => setReceipt(null)}
         />
+      )}
+
+      {approveReq && (
+        <Modal title="Approve parent payment" onClose={() => !reviewing && setApproveReq(null)}>
+          <div className="mb-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
+            <div className="font-semibold">
+              {approveReq.student?.name} · {approveReq.fee?.month}
+            </div>
+            <div className="mt-1 text-xs text-gray-600">
+              {approveReq.method} from {approveReq.senderNumber} · TrxID{" "}
+              <span className="font-mono font-semibold">{approveReq.trxId}</span>
+            </div>
+            <div className="mt-1 text-xs text-gray-600">
+              Parent sent {money(approveReq.amount)} · Remaining due {money(approveReq.fee.amount - approveReq.fee.paid)}
+            </div>
+          </div>
+          <form onSubmit={submitApprove} className="space-y-3">
+            {approveError && (
+              <div role="alert" className="rounded bg-red-50 p-2 text-sm text-red-600">
+                {approveError}
+              </div>
+            )}
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium text-gray-700">Amount that arrived (৳)</span>
+              <input
+                type="number"
+                min="1"
+                step="0.01"
+                max={approveReq.fee.amount - approveReq.fee.paid}
+                className={input}
+                value={approveAmount}
+                onChange={(e) => setApproveAmount(e.target.value)}
+                required
+              />
+              <span className="mt-1 block text-xs text-gray-500">
+                Enter the amount you see in your bKash/Nagad account. It can be less than the parent sent.
+              </span>
+            </label>
+            <button disabled={reviewing} className="w-full bg-indigo-600 text-white rounded-lg py-2 disabled:opacity-60">
+              {reviewing ? "Saving..." : "Record payment and approve"}
+            </button>
+          </form>
+        </Modal>
+      )}
+
+      {declineReq && (
+        <Modal title="Decline payment request" onClose={() => !reviewing && setDeclineReq(null)}>
+          <div className="mb-3 text-sm text-gray-600">
+            {declineReq.student?.name} · {declineReq.fee?.month} · {money(declineReq.amount)} · TrxID{" "}
+            <span className="font-mono">{declineReq.trxId}</span>
+          </div>
+          <form onSubmit={submitDecline} className="space-y-3">
+            {declineError && (
+              <div role="alert" className="rounded bg-red-50 p-2 text-sm text-red-600">
+                {declineError}
+              </div>
+            )}
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium text-gray-700">Reason (the parent can see this)</span>
+              <textarea
+                className={input}
+                rows={3}
+                maxLength={300}
+                placeholder="For example: TrxID not found in our account"
+                value={declineReason}
+                onChange={(e) => setDeclineReason(e.target.value)}
+                required
+              />
+            </label>
+            <button disabled={reviewing} className="w-full rounded-lg bg-red-600 py-2 text-white disabled:opacity-60">
+              {reviewing ? "Saving..." : "Decline request"}
+            </button>
+          </form>
+        </Modal>
       )}
 
       {remOpen && (

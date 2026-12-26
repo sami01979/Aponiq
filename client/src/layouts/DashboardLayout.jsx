@@ -21,6 +21,8 @@ import {
 import { useAuth } from "../context/AuthContext";
 import Logo from "../components/Logo";
 import useUnreadMessages from "../hooks/useUnreadMessages";
+import usePendingPayments from "../hooks/usePendingPayments";
+import usePendingCenterPayments from "../hooks/usePendingCenterPayments";
 
 const NAV = {
   admin: [
@@ -30,9 +32,9 @@ const NAV = {
     { to: "/admin/batches", label: "Batches", icon: Layers },
     { to: "/admin/teacher-attendance", label: "Teacher attendance", icon: UserCheck },
     { to: "/admin/exams", label: "Exams", icon: ClipboardList },
-    { to: "/admin/fees", label: "Fees", icon: Wallet },
+    { to: "/admin/fees", label: "Fees", icon: Wallet, badge: "payments" },
     { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
-    { to: "/admin/messages", label: "Messages", icon: MessageCircle, badge: true },
+    { to: "/admin/messages", label: "Messages", icon: MessageCircle, badge: "messages" },
     { to: "/admin/reports", label: "Reports", icon: BarChart3 },
     { to: "/admin/settings", label: "Settings", icon: SettingsIcon },
   ],
@@ -45,6 +47,7 @@ const NAV = {
 
   superadmin: [
     { to: "/superadmin", label: "Centers", icon: Building2, end: true },
+    { to: "/superadmin/payments", label: "Payments", icon: Wallet, badge: "centerPayments" },
     { to: "/superadmin/account", label: "Account", icon: SettingsIcon },
   ],
 };
@@ -56,9 +59,12 @@ const ROLE_LABEL = {
   superadmin: "Platform owner",
 };
 
-function SidebarContent({ user, onNavigate, onLogout, unread = 0 }) {
+function SidebarContent({ user, onNavigate, onLogout, unread = 0, pendingPayments = 0, pendingCenterPayments = 0 }) {
+  const counts = { messages: unread, payments: pendingPayments, centerPayments: pendingCenterPayments };
   // Basic plan has no messages, so the Messages link stays hidden
-  const items = (NAV[user.role] || []).filter((item) => !(item.to === "/admin/messages" && !user.messagesEnabled));
+  const items = (NAV[user.role] || [])
+    .filter((item) => !(item.to === "/admin/messages" && !user.messagesEnabled))
+    .map((item) => ({ ...item, count: item.badge ? counts[item.badge] || 0 : 0 }));
 
   return (
     <div className="flex h-full flex-col">
@@ -67,7 +73,7 @@ function SidebarContent({ user, onNavigate, onLogout, unread = 0 }) {
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3">
-        {items.map(({ to, label, icon: Icon, end, badge }) => (
+        {items.map(({ to, label, icon: Icon, end, count }) => (
           <NavLink
             key={to}
             to={to}
@@ -81,9 +87,9 @@ function SidebarContent({ user, onNavigate, onLogout, unread = 0 }) {
           >
             <Icon size={18} strokeWidth={1.75} />
             <span className="flex-1">{label}</span>
-            {badge && unread > 0 && (
+            {count > 0 && (
               <span className="rounded-full bg-chalk px-2 py-0.5 text-[11px] font-bold leading-none text-indigo-950">
-                {unread > 9 ? "9+" : unread}
+                {count > 9 ? "9+" : count}
               </span>
             )}
           </NavLink>
@@ -107,6 +113,8 @@ export default function DashboardLayout() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const unread = useUnreadMessages(user?.role === "admin" && user?.messagesEnabled);
+  const pendingPayments = usePendingPayments(user?.role === "admin");
+  const pendingCenterPayments = usePendingCenterPayments(user?.role === "superadmin");
 
   useEffect(() => {
     if (!open) return;
@@ -123,7 +131,13 @@ export default function DashboardLayout() {
   return (
     <div className="min-h-screen md:grid md:grid-cols-[15.5rem_1fr]">
       <aside className="sticky top-0 hidden h-screen bg-indigo-900 md:block">
-        <SidebarContent user={user} onLogout={handleLogout} unread={unread} />
+        <SidebarContent
+          user={user}
+          onLogout={handleLogout}
+          unread={unread}
+          pendingPayments={pendingPayments}
+          pendingCenterPayments={pendingCenterPayments}
+        />
       </aside>
 
       <header className="sticky top-0 z-30 flex items-center justify-between bg-indigo-900 px-4 py-3 md:hidden">
@@ -144,7 +158,14 @@ export default function DashboardLayout() {
             >
               <X size={22} />
             </button>
-            <SidebarContent user={user} onNavigate={() => setOpen(false)} onLogout={handleLogout} unread={unread} />
+            <SidebarContent
+              user={user}
+              onNavigate={() => setOpen(false)}
+              onLogout={handleLogout}
+              unread={unread}
+              pendingPayments={pendingPayments}
+              pendingCenterPayments={pendingCenterPayments}
+            />
           </aside>
         </div>
       )}
