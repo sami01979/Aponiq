@@ -11,10 +11,11 @@ export const overview = asyncHandler(async (req, res) => {
   const week = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-  const centers = await Center.find().select("status subscriptionEndsAt createdAt plan");
+  const centers = await Center.find().select("status subscriptionEndsAt createdAt plan requestedPlan");
   const stats = {
     total: centers.length,
     pending: 0,
+    planRequests: 0,
     active: 0,
     suspended: 0,
     expiringSoon: 0,
@@ -26,6 +27,8 @@ export const overview = asyncHandler(async (req, res) => {
   };
   centers.forEach((c) => {
     stats[c.status] += 1;
+    // Active or suspended centers that asked for a plan change
+    if (c.status !== "pending" && c.requestedPlan) stats.planRequests += 1;
     if (c.createdAt && c.createdAt >= monthAgo) stats.newLast30Days += 1;
     // Paid means the paid-until date is today or later
     const paid = Boolean(c.subscriptionEndsAt && c.subscriptionEndsAt >= now);
@@ -55,6 +58,11 @@ export const listCenters = asyncHandler(async (req, res) => {
   if (req.query.payment === "unpaid") {
     filter.$or = [{ subscriptionEndsAt: { $exists: false } }, { subscriptionEndsAt: null }, { subscriptionEndsAt: { $lt: now } }];
   }
+  // planRequest=1: active or suspended centers that asked for a plan change
+  if (req.query.planRequest === "1") {
+    filter.requestedPlan = { $ne: null };
+    filter.status = { $ne: "pending" };
+  }
 
   const centers = await Center.find(filter).sort({ createdAt: -1 });
   const ids = centers.map((c) => c._id);
@@ -78,11 +86,15 @@ export const listCenters = asyncHandler(async (req, res) => {
     centers: centers.map((c) => {
       const plan = PLANS[c.plan] ? c.plan : "basic";
       const paid = Boolean(c.subscriptionEndsAt && c.subscriptionEndsAt >= now);
+      const wanted = c.requestedPlan && PLANS[c.requestedPlan] ? c.requestedPlan : null;
       return {
         ...c.toObject(),
         plan,
         planLabel: PLANS[plan].label,
         amount: PLANS[plan].price,
+        requestedPlan: wanted,
+        requestedPlanLabel: wanted ? PLANS[wanted].label : null,
+        requestedAmount: wanted ? PLANS[wanted].price : null,
         paymentStatus: paid ? "paid" : "unpaid",
         admin: adminByCenter[c._id] || null,
         studentCount: countByCenter[c._id] || 0,
@@ -97,7 +109,7 @@ export const updateCenter = asyncHandler(async (req, res) => {
   const center = await Center.findById(req.params.id);
   if (!center) throw new ApiError(404, "Center not found");
 
-  const { status, plan, subscriptionEndsAt, notes } = req.body;
+  const { status, plan, requestedPlan, subscriptionEndsAt, notes } = req.body;
 
   if (status !== undefined) {
     if (!["pending", "active", "suspended"].includes(status)) throw new ApiError(400, "Invalid status");
@@ -106,6 +118,13 @@ export const updateCenter = asyncHandler(async (req, res) => {
   if (plan !== undefined) {
     if (!PLAN_KEYS.includes(plan)) throw new ApiError(400, `plan must be one of: ${PLAN_KEYS.join(", ")}`);
     center.plan = plan;
+    // A plan change settles any open request from the center admin
+    center.requestedPlan = null;
+  }
+  // requestedPlan: null declines the center admin's plan change request
+  if (requestedPlan !== undefined && plan === undefined) {
+    if (requestedPlan !== null) throw new ApiError(400, "requestedPlan can only be set to null");
+    center.requestedPlan = null;
   }
   if (subscriptionEndsAt !== undefined) {
     if (subscriptionEndsAt === null) {

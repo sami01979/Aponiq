@@ -11,6 +11,8 @@ const centerSchema = new mongoose.Schema(
     notes: { type: String, trim: true },
     isActive: { type: Boolean, default: true },
     plan: { type: String, enum: PLAN_KEYS, default: "basic" },
+    // Plan the center admin asked to switch to. The super admin approves or clears it.
+    requestedPlan: { type: String, enum: PLAN_KEYS, default: null },
     // Short lock used to keep plan limits and roll numbers correct when requests run at the same time
     lockUntil: { type: Date, select: false },
     lockToken: { type: String, select: false },
