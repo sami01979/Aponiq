@@ -29,7 +29,13 @@ before(async () => {
   await mongoose.connect(process.env.MONGO_URI);
   await mongoose.connection.dropDatabase();
 
-  db.center = await Center.create({ name: "Feature Center", status: "active", plan: "pro", phone: "01700000000" });
+  db.center = await Center.create({
+    name: "Feature Center",
+    status: "active",
+    plan: "pro",
+    phone: "01700000000",
+    subscriptionEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+  });
   const mk = (name, phone, role) =>
     User.create({ name, phone, role, center: db.center._id, password: "secret123" });
   db.admin = await mk("Admin", "03000000001", "admin");

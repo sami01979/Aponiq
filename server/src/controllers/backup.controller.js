@@ -4,6 +4,7 @@ import Student from "../models/Student.js";
 import Batch from "../models/Batch.js";
 import Enrollment from "../models/Enrollment.js";
 import Fee from "../models/Fee.js";
+import PaymentRequest from "../models/PaymentRequest.js";
 import Attendance from "../models/Attendance.js";
 import Exam from "../models/Exam.js";
 import Announcement from "../models/Announcement.js";
@@ -21,6 +22,7 @@ const PARTS = [
   ["batches", Batch],
   ["enrollments", Enrollment],
   ["fees", Fee],
+  ["paymentRequests", PaymentRequest],
   ["attendance", Attendance],
   ["exams", Exam],
   ["announcements", Announcement],
@@ -85,16 +87,26 @@ export const restoreBackup = asyncHandler(async (req, res) => {
     parents: (s.parents || []).filter((id) => userIds.has(String(id))),
   }));
   const messages = rows("messages").filter((m) => userIds.has(String(m.parent)) && userIds.has(String(m.sender)));
+  // Parents of this center only; reviewedBy is kept only when that login still exists
+  const paymentRequests = rows("paymentRequests")
+    .filter((r) => userIds.has(String(r.parent)))
+    .map((r) => {
+      const out = { ...r };
+      if (out.reviewedBy && !userIds.has(String(out.reviewedBy))) delete out.reviewedBy;
+      return out;
+    });
 
   // Checks before anything is deleted, so a bad file never wipes current data
   const batchIds = new Set(rows("batches").map((b) => String(b._id)));
   const studentIds = new Set(students.map((s) => String(s._id)));
   const enrollIds = new Set(rows("enrollments").map((e) => String(e._id)));
+  const feeIds = new Set(rows("fees").map((f) => String(f._id)));
   const badRefs =
     rows("enrollments").some((e) => !batchIds.has(String(e.batch)) || !studentIds.has(String(e.student))) ||
     rows("fees").some(
       (f) => !studentIds.has(String(f.student)) || !batchIds.has(String(f.batch)) || !enrollIds.has(String(f.enrollment))
     ) ||
+    paymentRequests.some((r) => !feeIds.has(String(r.fee)) || !studentIds.has(String(r.student))) ||
     rows("attendance").some((a) => !batchIds.has(String(a.batch))) ||
     rows("exams").some((e) => !batchIds.has(String(e.batch)));
   if (badRefs) throw new ApiError(400, "The backup file is damaged. Some records point to missing students or batches.");
@@ -109,6 +121,7 @@ export const restoreBackup = asyncHandler(async (req, res) => {
     batches: rows("batches"),
     enrollments: rows("enrollments"),
     fees: rows("fees"),
+    paymentRequests,
     attendance: rows("attendance"),
     exams: rows("exams"),
     announcements: rows("announcements"),

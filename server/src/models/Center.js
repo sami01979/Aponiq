@@ -13,6 +13,11 @@ const centerSchema = new mongoose.Schema(
     plan: { type: String, enum: PLAN_KEYS, default: "basic" },
     // Plan the center admin asked to switch to. The super admin approves or clears it.
     requestedPlan: { type: String, enum: PLAN_KEYS, default: null },
+    // Numbers that parents send coaching fees to. Empty means parents pay at the center.
+    bkashNumber: { type: String, trim: true, default: "" },
+    bkashType: { type: String, enum: ["personal", "merchant"], default: "personal" },
+    nagadNumber: { type: String, trim: true, default: "" },
+    nagadType: { type: String, enum: ["personal", "merchant"], default: "personal" },
     // Short lock used to keep plan limits and roll numbers correct when requests run at the same time
     lockUntil: { type: Date, select: false },
     lockToken: { type: String, select: false },

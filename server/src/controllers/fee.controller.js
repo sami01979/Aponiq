@@ -5,9 +5,11 @@ import Student from "../models/Student.js";
 import User from "../models/User.js";
 import Center from "../models/Center.js";
 import Message from "../models/Message.js";
+import PaymentRequest from "../models/PaymentRequest.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { assertMessagesAllowed } from "../utils/planLimits.js";
+import { payToOf, parentRequestView } from "../utils/payment.js";
 
 const MONTH_RX = /^\d{4}-(0[1-9]|1[0-2])$/;
 const METHODS = ["cash", "bkash", "nagad", "bank", "other"];
@@ -318,11 +320,18 @@ export const studentFees = asyncHandler(async (req, res) => {
     throw new ApiError(403, "This is not your child");
   }
 
-  const fees = await Fee.find({ center: req.user.center, student: student._id })
-    .populate("batch", "name subject")
-    .sort({ month: -1 });
+  const [fees, requests, center] = await Promise.all([
+    Fee.find({ center: req.user.center, student: student._id }).populate("batch", "name subject").sort({ month: -1 }),
+    PaymentRequest.find({ center: req.user.center, student: student._id }).sort({ createdAt: -1 }),
+    Center.findById(req.user.center).select("bkashNumber bkashType nagadNumber nagadType"),
+  ]);
 
   const totalDue = fees.reduce((sum, f) => sum + (f.amount - f.paid), 0);
 
-  res.json({ success: true, totalDue, count: fees.length, fees });
+  // Attach the parent's bKash/Nagad payment requests to each fee (newest first)
+  const byFee = {};
+  for (const r of requests) (byFee[String(r.fee)] ||= []).push(parentRequestView(r));
+  const feesWithRequests = fees.map((f) => ({ ...f.toObject(), requests: byFee[String(f._id)] || [] }));
+
+  res.json({ success: true, totalDue, count: fees.length, fees: feesWithRequests, payTo: payToOf(center) });
 });

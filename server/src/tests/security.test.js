@@ -32,8 +32,9 @@ before(async () => {
   await mongoose.connect(process.env.MONGO_URI);
   await mongoose.connection.dropDatabase();
 
-  db.centerA = await Center.create({ name: "Center A", status: "active", plan: "pro" });
-  db.centerB = await Center.create({ name: "Center B", status: "active", plan: "pro" });
+  const paidUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  db.centerA = await Center.create({ name: "Center A", status: "active", plan: "pro", subscriptionEndsAt: paidUntil });
+  db.centerB = await Center.create({ name: "Center B", status: "active", plan: "pro", subscriptionEndsAt: paidUntil });
   db.centerPending = await Center.create({ name: "Pending Center", status: "pending", plan: "basic" });
 
   const mk = (name, phone, role, center) =>

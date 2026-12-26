@@ -4,7 +4,7 @@ import User from "../models/User.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { signToken, setAuthCookie } from "../utils/generateToken.js";
-import { assertCenterAccess } from "../utils/centerAccess.js";
+import { assertCenterAccess, isCenterLocked } from "../utils/centerAccess.js";
 import { PLANS, PLAN_KEYS } from "../config/plans.js";
 
 const publicUser = (u, center) => ({
@@ -13,6 +13,9 @@ const publicUser = (u, center) => ({
   centerName: center?.name,
   centerPlan: PLANS[center?.plan] ? center.plan : "basic",
   messagesEnabled: PLANS[center?.plan] ? PLANS[center.plan].messages : PLANS.basic.messages,
+  // True when the center is approved but its plan fee is not paid yet (features are locked)
+  centerLocked: center ? isCenterLocked(center) : false,
+  subscriptionEndsAt: center?.subscriptionEndsAt || null,
   name: u.name,
   phone: u.phone,
   email: u.email,
@@ -20,7 +23,7 @@ const publicUser = (u, center) => ({
 });
 
 const centerInfoOf = async (u) =>
-  u.center ? await Center.findById(u.center).select("name plan") : null;
+  u.center ? await Center.findById(u.center).select("name plan status subscriptionEndsAt") : null;
 
 // POST /api/auth/register-center
 export const registerCenter = asyncHandler(async (req, res) => {
