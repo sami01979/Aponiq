@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { BookOpen, CalendarDays, Clock, Printer, UserPlus } from "lucide-react";
 import api from "../../api/axios";
 import { useAuth } from "../../context/AuthContext";
@@ -162,6 +162,7 @@ function SlotModal({ initial, teachers, onClose, onSave }) {
 
 export default function BatchDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user.role === "admin";
   const base = `/${user.role}`;
@@ -330,6 +331,22 @@ export default function BatchDetail() {
     }
   };
 
+  const removeBatch = async () => {
+    if (
+      !window.confirm(
+        `Delete the batch "${batch.name}"? This also deletes the enrollments, fees, attendance and exams of this batch. This cannot be undone.`
+      )
+    )
+      return;
+    setActionError("");
+    try {
+      await api.delete(`/batches/${id}`);
+      navigate("/admin/batches");
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Could not delete the batch");
+    }
+  };
+
   const removeStudent = async (e) => {
     if (!window.confirm(`Remove ${e.student.name} from this batch? Their attendance and fee history are kept.`)) return;
     setStudentError("");
@@ -403,12 +420,20 @@ export default function BatchDetail() {
             </Link>
           )}
           {isAdmin && (
-            <button
-              onClick={() => setEditing(true)}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-            >
-              Edit batch
-            </button>
+            <>
+              <button
+                onClick={() => setEditing(true)}
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+              >
+                Edit batch
+              </button>
+              <button
+                onClick={removeBatch}
+                className="rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+              >
+                Delete batch
+              </button>
+            </>
           )}
         </div>
       </div>

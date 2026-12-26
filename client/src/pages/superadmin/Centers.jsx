@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  BadgeCheck,
   Building2,
   CalendarClock,
   CheckCircle2,
@@ -11,6 +12,7 @@ import {
   ShieldOff,
   StickyNote,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 import api from "../../api/axios";
@@ -20,6 +22,19 @@ const BADGE = {
   active: "bg-emerald-100 text-emerald-800",
   suspended: "bg-red-100 text-red-700",
 };
+
+const PLAN_OPTIONS = [
+  { key: "basic", label: "Basic", price: 750, limit: 50, batches: 4, messages: false },
+  { key: "standard", label: "Standard", price: 1500, limit: 150, batches: 8, messages: true },
+  { key: "pro", label: "Pro", price: 3000, limit: null, batches: 35, messages: true },
+];
+
+const planSummary = (p) =>
+  `${p.batches} batches · ${p.limit ? `Up to ${p.limit} students` : "More than 1,000 students"} · ${
+    p.messages ? "Messages" : "No messages"
+  }`;
+
+const taka = (n) => `৳${Number(n || 0).toLocaleString("en-IN")}`;
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString() : "-");
 // Paid-until date as seen in Bangladesh time (YYYY-MM-DD for the date field)
@@ -39,16 +54,20 @@ const initials = (name = "") =>
     .toUpperCase() || "C";
 
 const STAT_CARDS = [
-  { key: "total", label: "All centers", icon: Building2, tone: "bg-indigo-50 text-indigo-700" },
-  { key: "pending", label: "Pending approval", icon: PlusCircle, tone: "bg-amber-50 text-amber-700", filter: "pending" },
-  { key: "active", label: "Active", icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700", filter: "active" },
-  { key: "suspended", label: "Suspended", icon: ShieldOff, tone: "bg-red-50 text-red-700", filter: "suspended" },
+  { key: "total", label: "All centers", icon: Building2, tone: "bg-indigo-50 text-indigo-700", view: "" },
+  { key: "paid", label: "Paid", icon: BadgeCheck, tone: "bg-emerald-50 text-emerald-700", view: "paid" },
+  { key: "unpaid", label: "Unpaid", icon: Wallet, tone: "bg-red-50 text-red-700", view: "unpaid" },
+  { key: "pending", label: "Pending approval", icon: PlusCircle, tone: "bg-amber-50 text-amber-700", view: "pending" },
+  { key: "active", label: "Active", icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700", view: "active" },
+  { key: "suspended", label: "Suspended", icon: ShieldOff, tone: "bg-red-50 text-red-700", view: "suspended" },
   { key: "expiringSoon", label: "Ending in 7 days", icon: Clock, tone: "bg-orange-50 text-orange-700" },
   { key: "students", label: "Active students", icon: GraduationCap, tone: "bg-indigo-50 text-indigo-700" },
 ];
 
 const FILTERS = [
   { value: "", label: "All" },
+  { value: "paid", label: "Paid" },
+  { value: "unpaid", label: "Unpaid" },
   { value: "pending", label: "Pending" },
   { value: "active", label: "Active" },
   { value: "suspended", label: "Suspended" },
@@ -58,7 +77,7 @@ export default function Centers() {
   const [centers, setCenters] = useState([]);
   const [stats, setStats] = useState(null);
   const [loaded, setLoaded] = useState(false);
-  const [filter, setFilter] = useState("");
+  const [view, setView] = useState("");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [detail, setDetail] = useState(null);
@@ -66,8 +85,10 @@ export default function Centers() {
   const [saving, setSaving] = useState(false);
 
   const load = () => {
+    // "paid"/"unpaid" filter by the paid-until date. The rest filter by center status.
+    const params = view === "paid" || view === "unpaid" ? { payment: view } : { status: view || undefined };
     api
-      .get("/superadmin/centers", { params: { status: filter || undefined } })
+      .get("/superadmin/centers", { params })
       .then((r) => setCenters(r.data.centers))
       .catch((err) => setError(err.response?.data?.message || "Could not load centers"))
       .finally(() => setLoaded(true));
@@ -79,7 +100,7 @@ export default function Centers() {
 
   useEffect(() => {
     load();
-  }, [filter]);
+  }, [view]);
 
   const patch = async (id, body) => {
     setError("");
@@ -151,19 +172,21 @@ export default function Centers() {
     <div>
       <div className="mb-5">
         <h1 className="font-display text-2xl font-semibold">Coaching Centers</h1>
-        <p className="mt-1 text-sm text-gray-500">Approve new centers, set plans and control who can use Aponiq.</p>
+        <p className="mt-1 text-sm text-gray-500">
+          Approve new centers, set plans, and see who paid and who has dues.
+        </p>
       </div>
 
       {stats && (
-        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {STAT_CARDS.map((s) => {
-            const isFilter = Boolean(s.filter);
-            const active = isFilter && filter === s.filter;
+            const isFilter = s.view !== undefined;
+            const active = isFilter && view === s.view;
             return (
               <button
                 key={s.key}
                 type="button"
-                onClick={() => isFilter && setFilter(active ? "" : s.filter)}
+                onClick={() => isFilter && setView(s.view)}
                 aria-pressed={isFilter ? active : undefined}
                 className={`rounded-2xl bg-white p-4 text-left shadow transition ${
                   isFilter ? "hover:-translate-y-0.5 hover:shadow-md" : "cursor-default"
@@ -174,16 +197,19 @@ export default function Centers() {
                 </span>
                 <p className="mt-3 font-display text-2xl font-bold leading-none">{stats[s.key]}</p>
                 <p className="mt-1.5 text-xs text-gray-500">{s.label}</p>
+                {s.key === "unpaid" && stats.unpaidAmount > 0 && (
+                  <p className="mt-0.5 text-[11px] font-medium text-red-600">{taka(stats.unpaidAmount)} due</p>
+                )}
               </button>
             );
           })}
         </div>
       )}
 
-      {stats && stats.pending > 0 && filter !== "pending" && (
+      {stats && stats.pending > 0 && view !== "pending" && (
         <button
           type="button"
-          onClick={() => setFilter("pending")}
+          onClick={() => setView("pending")}
           className="mb-3 flex w-full items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-left text-sm text-amber-800 hover:bg-amber-100"
         >
           <Clock size={16} className="shrink-0" />
@@ -217,9 +243,9 @@ export default function Centers() {
             <button
               key={f.value}
               type="button"
-              onClick={() => setFilter(f.value)}
+              onClick={() => setView(f.value)}
               className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                filter === f.value ? "bg-indigo-600 text-white" : "text-gray-600 hover:bg-gray-100"
+                view === f.value ? "bg-indigo-600 text-white" : "text-gray-600 hover:bg-gray-100"
               }`}
             >
               {f.label}
@@ -238,7 +264,15 @@ export default function Centers() {
         <div className="rounded-2xl bg-white px-4 py-12 text-center shadow">
           <Building2 size={28} className="mx-auto text-gray-300" />
           <p className="mt-3 text-sm font-medium text-gray-700">
-            {search ? "No center matches this search" : filter ? `No ${filter} centers` : "No centers yet"}
+            {search
+              ? "No center matches this search"
+              : view === "paid"
+                ? "No paid centers yet"
+                : view === "unpaid"
+                  ? "Every center is paid up. Good."
+                  : view
+                    ? `No ${view} centers`
+                    : "No centers yet"}
           </p>
           {search && (
             <button type="button" onClick={() => setSearch("")} className="mt-2 text-sm font-medium text-indigo-700 hover:underline">
@@ -252,6 +286,7 @@ export default function Centers() {
         {shown.map((c) => {
           const left = daysLeft(c.subscriptionEndsAt);
           const endingSoon = c.status === "active" && left !== null && left <= 7;
+          const paid = c.paymentStatus === "paid";
           const limit = c.studentLimit;
           const pct = limit ? Math.min(100, Math.round((c.studentCount / limit) * 100)) : 0;
           const nearLimit = limit && c.studentCount >= limit * 0.9;
@@ -272,6 +307,20 @@ export default function Centers() {
                   {c.status}
                 </span>
               </div>
+
+              {c.status === "pending" && (
+                <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <p className="flex items-center gap-2 font-medium">
+                    <Wallet size={15} className="shrink-0" />
+                    Wants {c.planLabel || c.plan} plan · {taka(c.amount)} / month
+                  </p>
+                  {PLAN_OPTIONS.find((p) => p.key === c.plan) && (
+                    <p className="mt-1 pl-6 text-xs text-amber-800">
+                      {planSummary(PLAN_OPTIONS.find((p) => p.key === c.plan))}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-3 text-sm">
                 <div className="min-w-0">
@@ -299,7 +348,7 @@ export default function Centers() {
                     <Users size={14} /> Students
                   </span>
                   <span className={`font-medium ${nearLimit ? "text-red-600" : "text-gray-900"}`}>
-                    {c.studentCount} / {limit ?? "∞"}
+                    {c.studentCount} / {limit ?? "No limit"}
                   </span>
                 </div>
                 {limit && (
@@ -319,11 +368,14 @@ export default function Centers() {
                     value={c.plan}
                     onChange={(e) => patch(c._id, { plan: e.target.value }).catch(() => {})}
                     aria-label={`Plan for ${c.name}`}
-                    className="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-sm capitalize"
+                    className="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-sm"
                   >
-                    <option value="basic">Basic</option>
-                    <option value="standard">Standard</option>
-                    <option value="pro">Pro</option>
+                    {PLAN_OPTIONS.map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {p.label} · {p.batches} batches · {p.limit ? `${p.limit} students` : "1,000+ students"}
+                        {p.messages ? " · Messages" : " · No messages"}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="block">
@@ -338,20 +390,32 @@ export default function Centers() {
                 </label>
               </div>
 
-              {endingSoon && (
-                <p
-                  className={`mt-2 inline-flex items-center gap-1.5 self-start rounded-full px-2.5 py-1 text-xs font-medium ${
-                    left < 0 ? "bg-red-50 text-red-700" : "bg-orange-50 text-orange-700"
-                  }`}
-                >
-                  <CalendarClock size={13} />
-                  {left < 0
-                    ? `Ended ${-left} day${left === -1 ? "" : "s"} ago`
-                    : left === 0
-                      ? "Ends today"
-                      : `Ends in ${left} day${left === 1 ? "" : "s"}`}
-                </p>
-              )}
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                {paid ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+                    <BadgeCheck size={13} /> Paid {taka(c.amount)}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
+                    <Wallet size={13} />
+                    {c.status === "pending" ? "Not paid yet" : "Unpaid"} · {taka(c.amount)} due
+                  </span>
+                )}
+                {endingSoon && (
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                      left < 0 ? "bg-red-50 text-red-700" : "bg-orange-50 text-orange-700"
+                    }`}
+                  >
+                    <CalendarClock size={13} />
+                    {left < 0
+                      ? `Ended ${-left} day${left === -1 ? "" : "s"} ago`
+                      : left === 0
+                        ? "Ends today"
+                        : `Ends in ${left} day${left === 1 ? "" : "s"}`}
+                  </span>
+                )}
+              </div>
 
               {c.notes && (
                 <p className="mt-3 inline-flex items-center gap-1.5 self-start text-xs text-gray-400">
@@ -428,6 +492,28 @@ export default function Centers() {
 
             <dl className="mt-4 space-y-2 rounded-xl bg-gray-50 p-3 text-sm">
               <div className="flex justify-between gap-4">
+                <dt className="text-gray-500">Plan</dt>
+                <dd className="text-right font-medium">
+                  {detail.planLabel || detail.plan} · {taka(detail.amount)} / month
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-gray-500">Payment</dt>
+                <dd className="text-right">
+                  {detail.paymentStatus === "paid" ? (
+                    <span className="font-medium text-emerald-700">Paid</span>
+                  ) : (
+                    <span className="font-medium text-red-700">
+                      {detail.status === "pending" ? "Not paid yet" : "Unpaid"}
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-gray-500">Paid until</dt>
+                <dd className="text-right font-medium">{fmt(detail.subscriptionEndsAt)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
                 <dt className="text-gray-500">Admin</dt>
                 <dd className="text-right font-medium">{detail.admin?.name || "-"}</dd>
               </div>
@@ -454,7 +540,7 @@ export default function Centers() {
               <div className="flex justify-between gap-4">
                 <dt className="text-gray-500">Students</dt>
                 <dd className="text-right font-medium">
-                  {detail.studentCount} / {detail.studentLimit ?? "∞"}
+                  {detail.studentCount} / {detail.studentLimit ?? "No limit"}
                 </dd>
               </div>
             </dl>

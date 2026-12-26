@@ -135,37 +135,43 @@ const PLANS = [
   {
     key: "basic",
     name: "Basic",
-    limit: "Up to 50 students",
+    price: "750",
+    limit: "4 batches · Up to 50 students",
     tag: "For a small center",
-    features: ["1 center", "Admin and teacher login", "Attendance and batches", "Fees and dues", "Parent portal", "English and Bangla"],
+    features: [
+      { text: "4 batches", on: true },
+      { text: "Up to 50 students", on: true },
+      { text: "Messages to parents", on: false },
+      { text: "Attendance, fees and results", on: true },
+      { text: "Notices and parent portal", on: true },
+      { text: "English and Bangla", on: true },
+    ],
   },
   {
     key: "standard",
     name: "Standard",
-    limit: "Up to 150 students",
+    price: "1,500",
+    limit: "8 batches · Up to 150 students",
     tag: "For a growing center",
     featured: true,
     features: [
-      "Everything in Basic",
-      "Up to 150 students",
-      "Exams and results",
-      "Notices to parents",
-      "Fee receipts",
-      "Teacher attendance",
+      { text: "8 batches", on: true },
+      { text: "Up to 150 students", on: true },
+      { text: "Messages to parents", on: true },
+      { text: "Everything in Basic", on: true },
     ],
   },
   {
     key: "pro",
     name: "Pro",
-    limit: "Unlimited students",
+    price: "3,000",
+    limit: "35 batches · More than 1,000 students",
     tag: "For big centers",
     features: [
-      "Everything in Standard",
-      "No student limit",
-      "Multiple batches and subjects",
-      "All reports and charts",
-      "Priority support",
-      "Early access to new tools",
+      { text: "35 batches", on: true },
+      { text: "More than 1,000 students", on: true },
+      { text: "Messages to parents", on: true },
+      { text: "Everything in Standard", on: true },
     ],
   },
 ];
@@ -624,8 +630,8 @@ export default function Landing() {
               Three plans. Pick the size of your center.
             </h2>
             <p className="mt-4 text-white/65">
-              Every plan includes attendance, batches, fees, results, notices and the parent portal. Plans differ by the
-              number of students you can add.
+              Every plan includes attendance, fees, results, notices and the parent portal. Plans differ by the number of
+              batches, the number of students and messages to parents.
             </p>
           </div>
 
@@ -650,20 +656,43 @@ export default function Landing() {
                     {p.tag}
                   </span>
                 </div>
-                <p className="mt-2 text-lg font-semibold">{p.limit}</p>
+                <p className="mt-3 flex items-baseline gap-1.5">
+                  <span className="font-display text-4xl font-extrabold tracking-tight">৳{p.price}</span>
+                  <span className={`text-sm font-medium ${p.featured ? "text-gray-900/60" : "text-white/50"}`}>/ month</span>
+                </p>
+                <p className="mt-1.5 text-sm font-semibold">{p.limit}</p>
                 <ul className={`mt-6 flex-1 space-y-3 border-t pt-6 text-sm ${p.featured ? "border-gray-900/15" : "border-white/12"}`}>
                   {p.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2.5">
-                      <Check
-                        size={16}
-                        className={`mt-0.5 shrink-0 ${p.featured ? "text-gray-900" : "text-chalk"}`}
-                      />
-                      <span className={p.featured ? "text-gray-900/85" : "text-white/80"}>{f}</span>
+                    <li key={f.text} className="flex items-start gap-2.5">
+                      {f.on ? (
+                        <Check
+                          size={16}
+                          className={`mt-0.5 shrink-0 ${p.featured ? "text-gray-900" : "text-chalk"}`}
+                        />
+                      ) : (
+                        <X
+                          size={16}
+                          className={`mt-0.5 shrink-0 ${p.featured ? "text-gray-900/45" : "text-red-300"}`}
+                        />
+                      )}
+                      <span
+                        className={
+                          !f.on
+                            ? p.featured
+                              ? "text-gray-900/45 line-through"
+                              : "text-white/40 line-through"
+                            : p.featured
+                              ? "text-gray-900/85"
+                              : "text-white/80"
+                        }
+                      >
+                        {f.text}
+                      </span>
                     </li>
                   ))}
                 </ul>
                 <Link
-                  to="/register"
+                  to={`/register?plan=${p.key}`}
                   className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-chalk px-4 py-3 text-sm font-semibold text-gray-900 ring-1 ring-gray-900/20 transition hover:brightness-95"
                 >
                   Get started <ArrowRight size={15} />
@@ -672,7 +701,7 @@ export default function Landing() {
             ))}
           </div>
           <p className="mt-6 text-sm text-white/50">
-            Your plan is set when we approve your center. You can move to a bigger plan at any time.
+            Pick your plan when you sign up. We review it when we approve your center. You can move to a bigger plan at any time.
           </p>
         </div>
       </section>

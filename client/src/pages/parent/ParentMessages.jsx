@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageCircle } from "lucide-react";
 import api from "../../api/axios";
+import { useAuth } from "../../context/AuthContext";
 import { useLang } from "../../context/LangContext";
 import { notifyMessages } from "../../hooks/useUnreadMessages";
 
 const card = "rounded-2xl bg-white p-5 shadow";
 
 export default function ParentMessages() {
+  const { user } = useAuth();
+  const enabled = user?.messagesEnabled !== false;
   const { t, dt } = useLang();
   const [messages, setMessages] = useState(null);
   const [text, setText] = useState("");
@@ -15,6 +18,10 @@ export default function ParentMessages() {
   const endRef = useRef(null);
 
   const load = useCallback((quiet = false) => {
+    if (!enabled) {
+      setMessages([]);
+      return;
+    }
     api
       .get("/messages/thread/me")
       .then((r) => {
@@ -22,7 +29,7 @@ export default function ParentMessages() {
         if (!quiet) notifyMessages();
       })
       .catch(() => setMessages((m) => m ?? []));
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     load();
@@ -50,6 +57,17 @@ export default function ParentMessages() {
       setSending(false);
     }
   };
+
+  if (!enabled) {
+    return (
+      <section className={`${card} md:col-span-2`}>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <MessageCircle size={18} className="text-indigo-700" /> {t("messagesTitle")}
+        </h2>
+        <p className="mt-2 text-sm text-gray-500">Messages are not included in your center's plan.</p>
+      </section>
+    );
+  }
 
   if (messages === null) return <div className={card}>{t("loading")}</div>;
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, MessageCircle, Search, Send } from "lucide-react";
 import api from "../../api/axios";
+import { useAuth } from "../../context/AuthContext";
 import { notifyMessages } from "../../hooks/useUnreadMessages";
 import { waHref } from "../../utils/whatsapp";
 
@@ -8,6 +9,8 @@ const bubbleTime = (value) =>
   new Date(value).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export default function Messages() {
+  const { user } = useAuth();
+  const enabled = user?.messagesEnabled !== false;
   const [threads, setThreads] = useState(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(null); // { _id, name, phone, children }
@@ -18,11 +21,12 @@ export default function Messages() {
   const endRef = useRef(null);
 
   const loadThreads = useCallback(() => {
+    if (!enabled) return;
     api
       .get("/messages/threads")
       .then((r) => setThreads(r.data.threads))
       .catch(() => setThreads([]));
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     loadThreads();
@@ -84,6 +88,20 @@ export default function Messages() {
   // The last message we sent to this parent, for the WhatsApp forward link
   const lastFromCenter = messages?.filter((m) => m.senderRole === "admin").at(-1)?.body || "";
   const wa = active?.phone ? waHref(active.phone, lastFromCenter) : "";
+
+  if (!enabled) {
+    return (
+      <div className="rounded-xl bg-white p-6 shadow">
+        <h1 className="flex items-center gap-2 text-xl font-semibold">
+          <MessageCircle size={20} className="text-indigo-700" /> Messages
+        </h1>
+        <p className="mt-2 text-sm text-gray-600">
+          Messages are not included in the {user?.centerPlan || "basic"} plan. Ask Aponiq support to move your center to
+          Standard or Pro.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div>

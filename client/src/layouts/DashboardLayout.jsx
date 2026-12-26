@@ -57,6 +57,9 @@ const ROLE_LABEL = {
 };
 
 function SidebarContent({ user, onNavigate, onLogout, unread = 0 }) {
+  // Basic plan has no messages, so the Messages link stays hidden
+  const items = (NAV[user.role] || []).filter((item) => !(item.to === "/admin/messages" && !user.messagesEnabled));
+
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 py-6">
@@ -64,7 +67,7 @@ function SidebarContent({ user, onNavigate, onLogout, unread = 0 }) {
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3">
-        {NAV[user.role].map(({ to, label, icon: Icon, end, badge }) => (
+        {items.map(({ to, label, icon: Icon, end, badge }) => (
           <NavLink
             key={to}
             to={to}
@@ -103,7 +106,7 @@ export default function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const unread = useUnreadMessages(user?.role === "admin");
+  const unread = useUnreadMessages(user?.role === "admin" && user?.messagesEnabled);
 
   useEffect(() => {
     if (!open) return;

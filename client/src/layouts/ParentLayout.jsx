@@ -20,9 +20,12 @@ const wide = `${card} md:col-span-2`;
 
 function Shell() {
   const { lang, setLang, t, n, time } = useLang();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const unread = useUnreadMessages(true);
+  // Basic plan has no messages, so the Messages tab stays hidden
+  const messagesOn = user?.messagesEnabled !== false;
+  const tabs = messagesOn ? TABS : TABS.filter((t) => t.to !== "/parent/messages");
+  const unread = useUnreadMessages(messagesOn);
 
   const [children, setChildren] = useState(null);
   const [childId, setChildId] = useState("");
@@ -100,7 +103,7 @@ function Shell() {
 
             {hasChildren && (
               <nav className="ml-8 hidden gap-1 md:flex">
-                {TABS.map(({ to, key, end }) => (
+                {tabs.map(({ to, key, end }) => (
                   <NavLink
                     key={to}
                     to={to}
@@ -118,18 +121,20 @@ function Shell() {
             )}
 
             <div className="ml-auto flex items-center gap-2">
-              <Link
-                to="/parent/messages"
-                aria-label={unread > 0 ? `${t("newMessageFromCenter")} (${n(unread)})` : t("tabMessages")}
-                className="relative grid size-10 place-items-center rounded-full hover:bg-white/10"
-              >
-                <Bell size={20} strokeWidth={1.9} />
-                {unread > 0 && (
-                  <span className="absolute right-0.5 top-0.5 grid min-w-[1.15rem] place-items-center rounded-full bg-chalk px-1 py-0.5 text-[11px] font-bold leading-none text-indigo-950 ring-2 ring-indigo-600">
-                    {n(unread > 9 ? "9+" : unread)}
-                  </span>
-                )}
-              </Link>
+              {messagesOn && (
+                <Link
+                  to="/parent/messages"
+                  aria-label={unread > 0 ? `${t("newMessageFromCenter")} (${n(unread)})` : t("tabMessages")}
+                  className="relative grid size-10 place-items-center rounded-full hover:bg-white/10"
+                >
+                  <Bell size={20} strokeWidth={1.9} />
+                  {unread > 0 && (
+                    <span className="absolute right-0.5 top-0.5 grid min-w-[1.15rem] place-items-center rounded-full bg-chalk px-1 py-0.5 text-[11px] font-bold leading-none text-indigo-950 ring-2 ring-indigo-600">
+                      {n(unread > 9 ? "9+" : unread)}
+                    </span>
+                  )}
+                </Link>
+              )}
 
               <div role="group" aria-label="Language" className="flex rounded-full bg-white/20 p-1 text-sm">
                 {[
@@ -215,8 +220,8 @@ function Shell() {
 
       {hasChildren && (
         <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
-          <div className="mx-auto grid max-w-lg grid-cols-5">
-            {TABS.map(({ to, key, icon: Icon, end }) => (
+          <div className={`mx-auto grid max-w-lg ${tabs.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+            {tabs.map(({ to, key, icon: Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}

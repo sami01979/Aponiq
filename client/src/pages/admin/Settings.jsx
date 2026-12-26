@@ -362,8 +362,29 @@ export default function Settings() {
               Center status: <span className="font-medium capitalize text-gray-700">{centerInfo?.status || "-"}</span>
             </span>
           </div>
+          <ul className="mt-3 space-y-1 text-sm text-gray-600">
+            {centerInfo?.plan === "pro" ? (
+              <>
+                <li>35 batches</li>
+                <li>More than 1,000 students</li>
+                <li>Messages to parents</li>
+              </>
+            ) : centerInfo?.plan === "standard" ? (
+              <>
+                <li>8 batches</li>
+                <li>Up to 150 students</li>
+                <li>Messages to parents</li>
+              </>
+            ) : (
+              <>
+                <li>4 batches</li>
+                <li>Up to 50 students</li>
+                <li>No messages to parents</li>
+              </>
+            )}
+          </ul>
           <p className="mt-3 text-sm text-gray-500">
-            To move to a bigger plan or add more students, contact Aponiq support.
+            To move to a bigger plan, contact Aponiq support.
           </p>
         </Card>
       </div>
