@@ -7,6 +7,12 @@ import TeacherAttendance from "../models/TeacherAttendance.js";
 import User from "../models/User.js";
 import { getUsage } from "../utils/planLimits.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { createTtlCache } from "../utils/ttlCache.js";
+
+// The admin home data is cached for 30 seconds per center.
+// A page visit inside that window is answered from memory, with no database queries.
+const DASHBOARD_CACHE_MS = 30 * 1000;
+const adminCache = createTtlCache(DASHBOARD_CACHE_MS);
 
 const TZ = "Asia/Dhaka";
 const dayKey = (d) => d.toLocaleDateString("en-CA", { timeZone: TZ }); // YYYY-MM-DD
@@ -37,9 +43,11 @@ const studentWithParents = {
   populate: { path: "parents", select: "name phone" },
 };
 
-// GET /api/dashboard/admin
-export const adminDashboard = asyncHandler(async (req, res) => {
-  const center = req.user.center;
+// Clears the cached admin home data of one center (call after big changes, if needed)
+export const clearAdminDashboardCache = (center) => adminCache.del(String(center));
+
+// Collects the admin home data from the database
+const buildAdminDashboard = async (center) => {
   const now = new Date();
   const today = dayKey(now);
   const month = today.slice(0, 7);
@@ -197,8 +205,7 @@ export const adminDashboard = asyncHandler(async (req, res) => {
   });
   classesToday.sort((a, b) => a.startTime.localeCompare(b.startTime));
 
-  res.json({
-    success: true,
+  return {
     today,
     activeStudents: usage.count,
     plan: { name: usage.plan, limit: usage.limit },
@@ -230,7 +237,18 @@ export const adminDashboard = asyncHandler(async (req, res) => {
         phone: parentPhone(f.student),
       })),
     },
-  });
+  };
+};
+
+// GET /api/dashboard/admin
+export const adminDashboard = asyncHandler(async (req, res) => {
+  const key = String(req.user.center);
+  let data = adminCache.get(key);
+  if (!data) {
+    data = await buildAdminDashboard(req.user.center);
+    adminCache.set(key, data);
+  }
+  res.json({ success: true, ...data });
 });
 
 // GET /api/dashboard/teacher
