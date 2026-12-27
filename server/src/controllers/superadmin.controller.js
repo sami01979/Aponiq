@@ -140,3 +140,32 @@ export const updateCenter = asyncHandler(async (req, res) => {
   await center.save();
   res.json({ success: true, center });
 });
+
+// Filter for active centers whose plan fee is not paid (no paid-until date, or the date has passed)
+const unpaidActiveFilter = (now) => ({
+  status: "active",
+  $or: [{ subscriptionEndsAt: { $exists: false } }, { subscriptionEndsAt: null }, { subscriptionEndsAt: { $lte: now } }],
+});
+
+// POST /api/superadmin/centers/:id/remind
+// Sends a payment reminder to one active center that has not paid its plan fee yet.
+export const remindCenter = asyncHandler(async (req, res) => {
+  const center = await Center.findById(req.params.id);
+  if (!center) throw new ApiError(404, "Center not found");
+  const now = new Date();
+  const paid = Boolean(center.subscriptionEndsAt && center.subscriptionEndsAt > now);
+  if (center.status !== "active" || paid) {
+    throw new ApiError(400, "Only an active center with an unpaid plan fee can get a reminder.");
+  }
+  center.paymentReminderAt = now;
+  await center.save();
+  res.json({ success: true, center });
+});
+
+// POST /api/superadmin/remind-unpaid
+// Sends a payment reminder to every active center that has not paid its plan fee yet.
+export const remindUnpaid = asyncHandler(async (req, res) => {
+  const now = new Date();
+  const result = await Center.updateMany(unpaidActiveFilter(now), { $set: { paymentReminderAt: now } });
+  res.json({ success: true, count: result.modifiedCount });
+});

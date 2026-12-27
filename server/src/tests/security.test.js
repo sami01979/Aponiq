@@ -397,7 +397,7 @@ test("bad input gives a clear 4xx error, not a server crash", async () => {
     ["POST", "/api/expenses", db.adminA, { month: "2026-12", title: "x", amount: 10, category: "toys" }],
     ["DELETE", "/api/expenses/not-an-id", db.adminA, undefined],
     ["POST", "/api/backup/restore", db.adminA, { app: "Wrong" }],
-    ["POST", "/api/backup/restore", db.adminA, { app: "Aponiq", version: 1, centerId: String(db.centerA._id), data: { fees: "nope" } }],
+    ["POST", "/api/backup/restore", db.adminA, { app: "Pathoniq", version: 1, centerId: String(db.centerA._id), data: { fees: "nope" } }],
     ["POST", "/api/users/not-an-id/login-link", db.adminA, undefined],
     ["POST", "/api/auth/login-link", null, { token: "not-a-token" }],
     ["GET", "/api/reports?month=20-1", db.adminA, undefined],

@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { PLAN_KEYS } from "../config/plans.js";
 
-// A center admin's claim that they sent the monthly plan fee to Aponiq with bKash or Nagad.
+// A center admin's claim that they sent the monthly plan fee to Pathoniq with bKash or Nagad.
 // The super admin checks the account and approves or declines it.
 const centerPaymentSchema = new mongoose.Schema(
   {
@@ -13,7 +13,7 @@ const centerPaymentSchema = new mongoose.Schema(
     amount: { type: Number, required: true, min: 1 },
 
     method: { type: String, enum: ["bkash", "nagad"], required: true },
-    receiverNumber: { type: String, required: true }, // the Aponiq number shown to the center
+    receiverNumber: { type: String, required: true }, // the Pathoniq number shown to the center
     receiverType: { type: String, enum: ["personal", "merchant"], default: "personal" },
     senderNumber: { type: String, required: true },
     trxId: { type: String, required: true }, // stored trimmed and in upper case

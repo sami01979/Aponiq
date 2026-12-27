@@ -13,6 +13,8 @@ const centerSchema = new mongoose.Schema(
     plan: { type: String, enum: PLAN_KEYS, default: "basic" },
     // Plan the center admin asked to switch to. The super admin approves or clears it.
     requestedPlan: { type: String, enum: PLAN_KEYS, default: null },
+    // Last time the super admin sent a payment reminder to this center
+    paymentReminderAt: { type: Date },
     // Numbers that parents send coaching fees to. Empty means parents pay at the center.
     bkashNumber: { type: String, trim: true, default: "" },
     bkashType: { type: String, enum: ["personal", "merchant"], default: "personal" },

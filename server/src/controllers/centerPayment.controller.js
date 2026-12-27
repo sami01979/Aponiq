@@ -25,9 +25,9 @@ const getPlatform = () =>
   );
 
 // GET /api/center-payments  (center admin)
-// Plan price, Aponiq payment numbers and the center's own payment history.
+// Plan price, Pathoniq payment numbers and the center's own payment history.
 export const paymentInfo = asyncHandler(async (req, res) => {
-  const center = await Center.findById(req.user.center).select("plan status subscriptionEndsAt");
+  const center = await Center.findById(req.user.center).select("plan status subscriptionEndsAt paymentReminderAt");
   if (!center) throw new ApiError(404, "Center not found");
   const platform = await getPlatform();
 
@@ -43,6 +43,8 @@ export const paymentInfo = asyncHandler(async (req, res) => {
     planLabel: PLANS[plan].label,
     amount: PLANS[plan].price,
     subscriptionEndsAt: center.subscriptionEndsAt || null,
+    // Last payment reminder from the platform owner (shown while the fee is unpaid)
+    paymentReminderAt: center.paymentReminderAt || null,
     payTo: payToOf(platform),
     requests: requests.map(centerRequestView),
   });
@@ -66,14 +68,14 @@ export const createCenterPayment = asyncHandler(async (req, res) => {
   const platform = await getPlatform();
   const to = payToOf(platform)[method];
   if (!to) {
-    throw new ApiError(400, `Aponiq has not added a ${METHOD_NAME[method]} number yet. Please contact support.`);
+    throw new ApiError(400, `Pathoniq has not added a ${METHOD_NAME[method]} number yet. Please contact support.`);
   }
 
   if (await CenterPayment.exists({ method, trxId, holdsTrx: true })) {
     throw new ApiError(409, "This TrxID is already sent for checking.");
   }
   if (await CenterPayment.exists({ center: center._id, status: "pending" })) {
-    throw new ApiError(409, "Your center already has a payment waiting for Aponiq to check.");
+    throw new ApiError(409, "Your center already has a payment waiting for Pathoniq to check.");
   }
   const wasDeclined = Boolean(await CenterPayment.exists({ method, trxId, status: "declined" }));
 

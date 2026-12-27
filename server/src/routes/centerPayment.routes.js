@@ -17,7 +17,7 @@ const router = Router();
 
 router.use(protect);
 
-// Center admin: see the Aponiq payment numbers, send a payment, cancel it while it waits
+// Center admin: see the Pathoniq payment numbers, send a payment, cancel it while it waits
 router.get("/", authorize("admin"), paymentInfo);
 router.post("/", authorize("admin"), createCenterPayment);
 router.delete("/:id", authorize("admin"), cancelCenterPayment);

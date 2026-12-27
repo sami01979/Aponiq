@@ -1,4 +1,4 @@
-// Tests for center plan payments (manual bKash/Nagad to Aponiq): platform numbers,
+// Tests for center plan payments (manual bKash/Nagad to Pathoniq): platform numbers,
 // center requests, super admin approve/decline, TrxID rules and paid-until extension.
 // Uses its own database (aponiq_test_center_payment) and never touches demo data.
 import { test, before, after } from "node:test";
@@ -67,7 +67,7 @@ async function api(method, path, user, body) {
   return { status: res.status, data };
 }
 
-test("only the super admin sets the Aponiq payment numbers, with validation", async () => {
+test("only the super admin sets the Pathoniq payment numbers, with validation", async () => {
   const first = await api("GET", "/api/center-payments/settings", db.superadmin);
   assert.equal(first.status, 200);
   assert.equal(first.data.settings.bkashNumber, "");
@@ -399,4 +399,40 @@ test("approving a joining request gives login but not paid days; payment approva
   assert.equal(near(paid.data.center.subscriptionEndsAt, 30), true);
   assert.equal((await api("GET", "/api/students", admin)).status, 200);
   assert.equal((await api("GET", "/api/auth/me", admin)).data.user.centerLocked, false);
+});
+
+test("the super admin sends payment reminders to unpaid active centers only", async () => {
+  const unpaid = await Center.create({ name: "Dues Coaching", status: "active", plan: "basic", phone: "01700000010" });
+  const unpaidAdmin = await User.create({ name: "Dues Admin", phone: "02900000010", role: "admin", center: unpaid._id, password: "secret123" });
+  const pending = await Center.create({ name: "Waiting Coaching", plan: "basic", phone: "01700000011" });
+
+  // Only the super admin can remind
+  assert.equal((await api("POST", `/api/superadmin/centers/${unpaid._id}/remind`, unpaidAdmin)).status, 403);
+  assert.equal((await api("POST", "/api/superadmin/remind-unpaid", unpaidAdmin)).status, 403);
+
+  // Pending centers and paid centers cannot get a reminder
+  assert.equal((await api("POST", `/api/superadmin/centers/${pending._id}/remind`, db.superadmin)).status, 400);
+  assert.equal((await api("POST", `/api/superadmin/centers/${db.centerA._id}/remind`, db.superadmin)).status, 400);
+
+  const before = await api("GET", "/api/center-payments", unpaidAdmin);
+  assert.equal(before.data.paymentReminderAt, null);
+
+  const sent = await api("POST", `/api/superadmin/centers/${unpaid._id}/remind`, db.superadmin);
+  assert.equal(sent.status, 200);
+  assert.equal(near(sent.data.center.paymentReminderAt, 0), true);
+
+  // The locked center admin sees the reminder date on the payment screen
+  const after = await api("GET", "/api/center-payments", unpaidAdmin);
+  assert.equal(near(after.data.paymentReminderAt, 0), true);
+
+  // Remind all unpaid: only the active unpaid center is touched
+  const pendingBefore = await Center.findById(pending._id);
+  const paidBefore = await Center.findById(db.centerA._id);
+  const all = await api("POST", "/api/superadmin/remind-unpaid", db.superadmin);
+  assert.equal(all.status, 200);
+  assert.equal(all.data.count, 1);
+  assert.equal((await Center.findById(pending._id)).paymentReminderAt, undefined);
+  assert.equal((await Center.findById(db.centerA._id)).paymentReminderAt, undefined);
+  assert.equal((await Center.findById(pending._id)).toObject().paymentReminderAt, pendingBefore.toObject().paymentReminderAt);
+  assert.equal((await Center.findById(db.centerA._id)).updatedAt.getTime(), paidBefore.updatedAt.getTime());
 });

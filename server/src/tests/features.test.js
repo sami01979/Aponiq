@@ -168,7 +168,7 @@ test("expenses are added per month and change the net in the report", async () =
 test("a backup can be downloaded and restored, and bad files are refused safely", async () => {
   const exp = await api("GET", "/api/backup", db.admin);
   assert.equal(exp.status, 200);
-  assert.equal(exp.data.app, "Aponiq");
+  assert.equal(exp.data.app, "Pathoniq");
   assert.equal(exp.data.data.students.length, 3);
   assert.equal(exp.data.data.fees.length, 6);
   assert.equal(exp.data.data.expenses.length, 1);

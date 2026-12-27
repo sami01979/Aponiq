@@ -46,7 +46,7 @@ export const exportBackup = asyncHandler(async (req, res) => {
   data.users = await User.find({ center: req.user.center }).select("name phone email role isActive").lean();
 
   res.json({
-    app: "Aponiq",
+    app: "Pathoniq",
     version: VERSION,
     exportedAt: new Date().toISOString(),
     centerId: String(req.user.center),
@@ -60,8 +60,14 @@ export const exportBackup = asyncHandler(async (req, res) => {
 // of the center with the backup. Users, passwords and center settings stay the same.
 export const restoreBackup = asyncHandler(async (req, res) => {
   const backup = req.body;
-  if (!backup || backup.app !== "Aponiq" || backup.version !== VERSION || typeof backup.data !== "object") {
-    throw new ApiError(400, "This is not an Aponiq backup file");
+  // Old backup files carry the old app name "Aponiq". Accept both names.
+  if (
+    !backup ||
+    !["Pathoniq", "Aponiq"].includes(backup.app) ||
+    backup.version !== VERSION ||
+    typeof backup.data !== "object"
+  ) {
+    throw new ApiError(400, "This is not an Pathoniq backup file");
   }
   if (String(backup.centerId) !== String(req.user.center)) {
     throw new ApiError(400, "This backup belongs to another center. Only a backup of your own center can be restored.");

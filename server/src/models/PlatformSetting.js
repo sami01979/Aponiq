@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// Settings of the Aponiq platform itself (one document, key "platform").
+// Settings of the Pathoniq platform itself (one document, key "platform").
 // Payment numbers are the bKash/Nagad accounts where centers send their plan fee.
 const platformSettingSchema = new mongoose.Schema(
   {

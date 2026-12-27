@@ -6,7 +6,7 @@ export const isCenterPaid = (center, now = new Date()) =>
   Boolean(center?.subscriptionEndsAt && center.subscriptionEndsAt > now);
 
 // An approved center that has no paid time left can log in, but all features stay
-// locked until Aponiq approves its plan fee payment.
+// locked until Pathoniq approves its plan fee payment.
 export const isCenterLocked = (center, now = new Date()) =>
   Boolean(center && center.status === "active" && !isCenterPaid(center, now));
 

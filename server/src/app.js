@@ -40,7 +40,7 @@ app.use(cookieParser());
 if (env.nodeEnv === "development") app.use(morgan("dev"));
 
 app.get("/api/health", (req, res) => {
-  res.json({ success: true, message: "Aponiq API running" });
+  res.json({ success: true, message: "Pathoniq API running" });
 });
 
 app.use("/api", apiLimiter);
