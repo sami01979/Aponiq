@@ -27,7 +27,7 @@ import { useAuth, roleHome } from "../context/AuthContext";
 const NAV = [
   { href: "#problem", label: "Problem" },
   { href: "#features", label: "Features" },
-  { href: "#why", label: "Why Aponiq" },
+  { href: "#why", label: "Why Pathoniq" },
   { href: "#pricing", label: "Plans" },
 ];
 
@@ -78,7 +78,7 @@ const FEATURES = [
   {
     icon: TrendingUp,
     title: "Exams and results",
-    text: "Enter marks per exam. Aponiq shows the grade, the class rank and the full mark sheet.",
+    text: "Enter marks per exam. Pathoniq shows the grade, the class rank and the full mark sheet.",
   },
   {
     icon: Bell,
@@ -318,7 +318,7 @@ export default function Landing() {
       {/* Nav */}
       <header className="sticky top-0 z-40 border-b border-gray-900/10 bg-[#f5f1e8]/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-          <Link to="/" aria-label="Aponiq home">
+          <Link to="/" aria-label="Pathoniq home">
             <Logo dark />
           </Link>
 
@@ -431,7 +431,7 @@ export default function Landing() {
               </span>
             </h1>
             <p className="mt-7 max-w-xl text-base leading-relaxed text-white/70 sm:text-lg">
-              Aponiq keeps students, batches, attendance, fees, results and notices together. Teachers take roll in a
+              Pathoniq keeps students, batches, attendance, fees, results and notices together. Teachers take roll in a
               minute. Parents check everything on their own phone. You stop chasing papers.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -520,7 +520,7 @@ export default function Landing() {
                 Everything your center needs, in one place.
               </h2>
               <p className="mt-4 text-gray-600">
-                Aponiq replaces the register, the fee notebook, the mark sheet and the notice board with one simple tool.
+                Pathoniq replaces the register, the fee notebook, the mark sheet and the notice board with one simple tool.
               </p>
             </div>
           </div>
@@ -588,13 +588,13 @@ export default function Landing() {
       <section id="why" className="scroll-mt-16 py-16 sm:py-24">
         <div className="mx-auto max-w-6xl px-5">
           <div className="max-w-3xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-indigo-700">Why Aponiq</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-indigo-700">Why Pathoniq</p>
             <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-[2.6rem] sm:leading-[1.1]">
               Simple for the teacher. Clear for the admin.{" "}
               <span className="text-indigo-600">Open for the parent.</span>
             </h2>
             <p className="mt-4 max-w-xl text-gray-600">
-              Aponiq is built for real coaching centers, not for software experts. Here is what makes it different.
+              Pathoniq is built for real coaching centers, not for software experts. Here is what makes it different.
             </p>
           </div>
 
@@ -711,7 +711,7 @@ export default function Landing() {
         <div className="mx-auto max-w-6xl overflow-hidden rounded-3xl border border-gray-900/10 bg-white px-6 py-12 sm:px-12 sm:py-16 lg:flex lg:items-center lg:justify-between lg:gap-10">
           <div className="max-w-xl">
             <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-              Start your center on Aponiq today.
+              Start your center on Pathoniq today.
             </h2>
             <p className="mt-3 text-gray-600">
               One short form and your center is in. Bring your students, and take the first roll call tonight.
@@ -737,7 +737,7 @@ export default function Landing() {
       {/* Footer */}
       <footer className="border-t border-gray-900/10 bg-[#f5f1e8]">
         <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 sm:flex-row sm:items-center sm:justify-between">
-          <Link to="/" aria-label="Aponiq home">
+          <Link to="/" aria-label="Pathoniq home">
             <Logo dark />
           </Link>
           <p className="text-sm text-gray-500">Attendance, fees and results for coaching centers.</p>

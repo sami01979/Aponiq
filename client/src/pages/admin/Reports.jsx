@@ -98,7 +98,7 @@ export default function Reports() {
   const exportCsv = () => {
     if (!data) return;
     downloadCsv(
-      `aponiq-report-${data.month}.csv`,
+      `pathoniq-report-${data.month}.csv`,
       ["Batch", "Students", "Sessions", "Attendance %", "Billed", "Collected", "Due"],
       data.batches.map((b) => [
         b.name,

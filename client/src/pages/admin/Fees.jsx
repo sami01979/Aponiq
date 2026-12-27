@@ -12,7 +12,7 @@ import { notifyPayments } from "../../hooks/usePendingPayments";
 
 const money = (n) => `Tk ${Number(n || 0).toLocaleString("en-IN")}`;
 
-// Same text the server sends as an Aponiq message, ready for WhatsApp
+// Same text the server sends as an Pathoniq message, ready for WhatsApp
 const reminderText = (centerName, p) =>
   [
     `Assalamu alaikum. This is a fee reminder from ${centerName || "your coaching center"}.`,
@@ -142,7 +142,7 @@ export default function Fees() {
         p += 1;
       }
       downloadCsv(
-        `aponiq-fees-${month}.csv`,
+        `pathoniq-fees-${month}.csv`,
         ["Student", "Student ID", "Batch", "Month", "Amount", "Paid", "Due", "Status"],
         all.map((f) => [
           f.student?.name || "",
@@ -337,10 +337,10 @@ export default function Fees() {
                   </div>
                   <div className="mt-2 grid gap-1 text-xs text-gray-600 sm:grid-cols-2">
                     <div>
-                      From: <span className="font-medium text-gray-800">{r.senderNumber}</span>
+                      From: <span className="text-sm font-medium text-gray-800">{r.senderNumber}</span>
                     </div>
                     <div>
-                      TrxID: <span className="font-mono font-semibold text-gray-800">{r.trxId}</span>
+                      TrxID: <span className="font-mono text-sm font-semibold text-gray-800">{r.trxId}</span>
                     </div>
                     <div className="sm:col-span-2">
                       Fee: {money(r.fee?.amount || 0)} · Paid {money(r.fee?.paid || 0)} · Remaining {money(remaining)}
@@ -564,7 +564,7 @@ export default function Fees() {
             <div className="font-semibold">
               {approveReq.student?.name} · {approveReq.fee?.month}
             </div>
-            <div className="mt-1 text-xs text-gray-600">
+            <div className="mt-1 text-sm text-gray-600">
               {approveReq.method} from {approveReq.senderNumber} · TrxID{" "}
               <span className="font-mono font-semibold">{approveReq.trxId}</span>
             </div>
@@ -605,7 +605,7 @@ export default function Fees() {
         <Modal title="Decline payment request" onClose={() => !reviewing && setDeclineReq(null)}>
           <div className="mb-3 text-sm text-gray-600">
             {declineReq.student?.name} · {declineReq.fee?.month} · {money(declineReq.amount)} · TrxID{" "}
-            <span className="font-mono">{declineReq.trxId}</span>
+            <span className="font-mono font-semibold">{declineReq.trxId}</span>
           </div>
           <form onSubmit={submitDecline} className="space-y-3">
             {declineError && (
@@ -664,12 +664,12 @@ export default function Fees() {
                     disabled={Boolean(remSending)}
                     className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                   >
-                    {remSending === "all" ? "Sending..." : "Send in Aponiq to all"}
+                    {remSending === "all" ? "Sending..." : "Send in Pathoniq to all"}
                   </button>
                 )}
               </div>
               <p className="text-sm text-gray-600">
-                A reminder from Aponiq shows in the parent's app as a new message. "WhatsApp" opens a ready text that you send
+                A reminder from Pathoniq shows in the parent's app as a new message. "WhatsApp" opens a ready text that you send
                 yourself.
               </p>
 
@@ -707,7 +707,7 @@ export default function Fees() {
                         disabled={Boolean(remSending) || remSent[p.parent._id]}
                         className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
                       >
-                        {remSending === p.parent._id ? "Sending..." : remSent[p.parent._id] ? "Sent in Aponiq" : "Send in Aponiq"}
+                        {remSending === p.parent._id ? "Sending..." : remSent[p.parent._id] ? "Sent in Pathoniq" : "Send in Pathoniq"}
                       </button>
                     </div>
                   </li>

@@ -227,7 +227,7 @@ export default function People() {
         <Modal title={`Sign-in link for ${linkDialog.parent.name}`} onClose={() => setLinkDialog(null)}>
           <div className="space-y-3">
             <p className="text-sm text-gray-600">
-              Send this link on WhatsApp. Your parent taps it and opens the Aponiq app at once. No password is needed.
+              Send this link on WhatsApp. Your parent taps it and opens the Pathoniq app at once. No password is needed.
               The link works one time and expires in 24 hours.
             </p>
             <textarea
@@ -242,7 +242,7 @@ export default function People() {
                 <a
                   href={waHref(
                     linkDialog.parent.phone,
-                    `Assalamu alaikum ${linkDialog.parent.name}. Tap this link to open your ${me?.centerName || "coaching center"} Aponiq account. It works one time and expires in 24 hours: ${linkDialog.url}`
+                    `Assalamu alaikum ${linkDialog.parent.name}. Tap this link to open your ${me?.centerName || "coaching center"} Pathoniq account. It works one time and expires in 24 hours: ${linkDialog.url}`
                   )}
                   target="_blank"
                   rel="noopener noreferrer"

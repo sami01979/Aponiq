@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState } from "react";
 import { STRINGS } from "../locales/parent";
 
 const LangContext = createContext(null);
-const KEY = "aponiq_lang";
+const KEY = "pathoniq_lang";
 
 const readLang = () => {
   try {

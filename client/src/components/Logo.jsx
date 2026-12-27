@@ -6,7 +6,7 @@ export default function Logo({ dark = false }) {
         A
       </span>
       <span className={`font-display text-xl font-semibold tracking-tight ${dark ? "text-gray-900" : "text-white"}`}>
-        Aponiq
+        Pathoniq
       </span>
     </div>
     </div>

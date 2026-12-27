@@ -160,7 +160,7 @@ export default function ParentFees() {
                 <p className="mt-1 text-xs">
                   {t("waitingHint", { amount: taka(pending.amount), method: APP[pending.method] })}
                 </p>
-                <p className="mt-0.5 font-mono text-xs">{t("trxLine", { trx: pending.trxId })}</p>
+                <p className="mt-0.5 font-mono text-sm">{t("trxLine", { trx: pending.trxId })}</p>
                 <button
                   type="button"
                   onClick={() => cancelRequest(pending)}
@@ -213,7 +213,7 @@ export default function ParentFees() {
                           <span className={`rounded-full px-2 py-0.5 font-semibold ${rColor}`}>{t(rLabel)}</span>
                         </div>
                         <div className="flex items-center justify-between gap-2 text-gray-400">
-                          <span className="font-mono">{r.trxId}</span>
+                          <span className="font-mono text-sm">{r.trxId}</span>
                           <span>{dt(r.createdAt, { day: "numeric", month: "short", year: "numeric" })}</span>
                         </div>
                         {r.status === "declined" && r.reason && (

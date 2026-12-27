@@ -99,7 +99,7 @@ function Shell() {
       <header className="bg-indigo-600 text-white">
         <div className="mx-auto max-w-5xl px-5 pb-14 pt-5">
           <div className="flex items-center gap-2">
-            <span className="text-2xl font-bold tracking-tight">Aponiq</span>
+            <span className="text-2xl font-bold tracking-tight">Pathoniq</span>
 
             {hasChildren && (
               <nav className="ml-8 hidden gap-1 md:flex">

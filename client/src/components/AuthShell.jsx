@@ -5,7 +5,7 @@ export default function AuthShell({ title, subtitle, children, footer }) {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[1.05fr_1fr]">
       <aside className="hidden flex-col justify-between bg-indigo-900 p-12 text-white lg:flex">
-        <Link to="/" aria-label="Aponiq home" className="inline-flex self-start">
+        <Link to="/" aria-label="Pathoniq home" className="inline-flex self-start">
           <Logo />
         </Link>
         <div>
@@ -25,7 +25,7 @@ export default function AuthShell({ title, subtitle, children, footer }) {
           <Link to="/" className="mb-6 inline-flex items-center text-sm font-medium text-gray-500 hover:text-indigo-700 lg:hidden">
             Back to home
           </Link>
-          <Link to="/" aria-label="Aponiq home" className="mb-8 inline-flex lg:hidden">
+          <Link to="/" aria-label="Pathoniq home" className="mb-8 inline-flex lg:hidden">
             <Logo dark />
           </Link>
           <h1 className="font-display text-2xl font-semibold">{title}</h1>

@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "apple-touch-icon.png"],
       manifest: {
-        name: "Aponiq - Coaching center app",
-        short_name: "Aponiq",
+        name: "Pathoniq - Coaching center app",
+        short_name: "Pathoniq",
         description: "Attendance, fees, results and messages for your coaching center.",
         theme_color: "#08302A",
         background_color: "#f5f1e8",

@@ -23,7 +23,7 @@ function ResultCard({ exam, child, centerName, onClose, t, n, date, ordinal }) {
     hasMarks ? `Marks: ${exam.marks} / ${exam.totalMarks} (${exam.percent}%)` : "Marks: Absent",
     hasMarks ? `Grade: ${grade}` : null,
     hasMarks && exam.rank ? `Position: ${exam.rank} of ${exam.outOf}` : null,
-    "Shared from Aponiq",
+    "Shared from Pathoniq",
   ]
     .filter(Boolean)
     .join("\n");
@@ -44,7 +44,7 @@ function ResultCard({ exam, child, centerName, onClose, t, n, date, ordinal }) {
 
         <div className="result-card print-area rounded-2xl border border-gray-200 bg-white p-6 text-gray-900">
           <div className="text-center">
-            <div className="text-lg font-bold text-indigo-700">{centerName || "Aponiq"}</div>
+            <div className="text-lg font-bold text-indigo-700">{centerName || "Pathoniq"}</div>
             <div className="mt-0.5 text-xs uppercase tracking-widest text-gray-500">{t("resultCard")}</div>
           </div>
 
@@ -87,7 +87,7 @@ function ResultCard({ exam, child, centerName, onClose, t, n, date, ordinal }) {
             </p>
           )}
 
-          <div className="mt-6 text-center text-[11px] text-gray-400">Made with Aponiq</div>
+          <div className="mt-6 text-center text-[11px] text-gray-400">Made with Pathoniq</div>
         </div>
 
         <div className="mt-4 flex flex-wrap justify-center gap-2 print-hide">

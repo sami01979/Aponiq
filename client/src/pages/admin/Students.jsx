@@ -48,7 +48,7 @@ export default function Students() {
         p += 1;
       }
       downloadCsv(
-        "aponiq-students.csv",
+        "pathoniq-students.csv",
         ["Student ID", "Name", "Phone", "Parents", "Status"],
         all.map((s) => [
           s.studentId,

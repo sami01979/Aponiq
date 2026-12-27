@@ -669,7 +669,7 @@ export default function BatchDetail() {
         <Modal title={`${batch.name} routine`} onClose={() => setRoutineOpen(false)}>
           <div className="print-area rounded-2xl border border-gray-300 bg-white p-5 text-gray-900">
             <div className="text-center">
-              <div className="text-lg font-bold text-indigo-700">{user.centerName || "Aponiq"}</div>
+              <div className="text-lg font-bold text-indigo-700">{user.centerName || "Pathoniq"}</div>
               <div className="mt-0.5 text-base font-semibold">{batch.name} routine</div>
               <div className="mt-1 text-sm text-gray-600">
                 {[batch.subject, daysText(batch.days), timeRange(batch.startTime, batch.endTime)].filter(Boolean).join(" · ")}
@@ -697,7 +697,7 @@ export default function BatchDetail() {
                 </tbody>
               </table>
             )}
-            <div className="mt-5 text-center text-[11px] text-gray-400">Made with Aponiq</div>
+            <div className="mt-5 text-center text-[11px] text-gray-400">Made with Pathoniq</div>
           </div>
           <div className="print-hide mt-4 flex flex-wrap justify-center gap-2">
             <button

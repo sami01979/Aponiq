@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   BadgeCheck,
+  BellRing,
   Building2,
   CalendarClock,
   CheckCircle2,
@@ -86,6 +87,8 @@ export default function Centers() {
   const [detail, setDetail] = useState(null);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [reminding, setReminding] = useState(false);
 
   const load = () => {
     // "paid"/"unpaid" filter by the paid-until date. "planRequests" filters by open plan change requests.
@@ -145,6 +148,36 @@ export default function Centers() {
   const suspend = (c) => {
     if (window.confirm(`Suspend ${c.name}? Its users will be locked out until you reactivate it.`)) {
       patch(c._id, { status: "suspended" }).catch(() => {});
+    }
+  };
+
+  // Remind one unpaid active center to pay its plan fee
+  const remind = async (c) => {
+    setError("");
+    setNotice("");
+    try {
+      await api.post(`/superadmin/centers/${c._id}/remind`);
+      setNotice(`Reminder sent to ${c.name}. The center admin sees it on the payment screen.`);
+      load();
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not send the reminder");
+    }
+  };
+
+  // Remind every active center that has not paid its plan fee
+  const remindAll = async () => {
+    if (!window.confirm("Send a payment reminder to every active unpaid center?")) return;
+    setError("");
+    setNotice("");
+    setReminding(true);
+    try {
+      const r = await api.post("/superadmin/remind-unpaid");
+      setNotice(`Reminder sent to ${r.data.count} center${r.data.count === 1 ? "" : "s"}.`);
+      load();
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not send the reminders");
+    } finally {
+      setReminding(false);
     }
   };
 
@@ -273,9 +306,34 @@ export default function Centers() {
         </div>
       </div>
 
+      {notice && (
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+          <span className="flex-1">{notice}</span>
+          <button type="button" onClick={() => setNotice("")} className="font-medium hover:underline">
+            Close
+          </button>
+        </div>
+      )}
       {error && (
         <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
           {error}
+        </div>
+      )}
+
+      {stats && stats.unpaid > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900">
+          <Wallet size={16} className="shrink-0" />
+          <span className="flex-1">
+            {stats.unpaid} center{stats.unpaid === 1 ? " has" : "s have"} not paid the plan fee yet.
+          </span>
+          <button
+            type="button"
+            onClick={remindAll}
+            disabled={reminding}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+          >
+            <BellRing size={14} /> {reminding ? "Sending..." : "Remind all unpaid"}
+          </button>
         </div>
       )}
 
@@ -450,6 +508,11 @@ export default function Centers() {
                     {c.status === "pending" ? "Not paid yet" : "Unpaid"} · {taka(c.amount)} due
                   </span>
                 )}
+                {c.status === "active" && !paid && c.paymentReminderAt && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700">
+                    <BellRing size={13} /> Reminded {fmt(c.paymentReminderAt)}
+                  </span>
+                )}
                 {endingSoon && (
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
@@ -485,6 +548,15 @@ export default function Centers() {
                 )}
                 {c.status === "active" && (
                   <>
+                    {!paid && (
+                      <button
+                        type="button"
+                        onClick={() => remind(c)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100"
+                      >
+                        <BellRing size={15} /> Remind to pay
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => patch(c._id, { subscriptionEndsAt: addDays(c, 30) }).catch(() => {})}

@@ -83,7 +83,7 @@ export default function Settings() {
   const [planNote, setPlanNote] = useState(null);
   const [savingPlan, setSavingPlan] = useState(false);
 
-  // Plan fee payment to Aponiq
+  // Plan fee payment to Pathoniq
   const [bill, setBill] = useState(null); // { plan, planLabel, amount, subscriptionEndsAt, payTo, requests }
   const [billNote, setBillNote] = useState(null);
   const [payMethod, setPayMethod] = useState(null);
@@ -228,7 +228,7 @@ export default function Settings() {
       setPlanChoice("");
       setPlanNote(
         plan
-          ? { type: "ok", text: `Request sent for the ${planOf(plan).name} plan. Aponiq support will call you to finish the change and payment.` }
+          ? { type: "ok", text: `Request sent for the ${planOf(plan).name} plan. Pathoniq support will call you to finish the change and payment.` }
           : { type: "ok", text: "Plan change request cancelled." }
       );
       await refresh();
@@ -269,7 +269,7 @@ export default function Settings() {
       setPayMethod(null);
       setBillNote({
         type: "ok",
-        text: "Payment sent. Aponiq will check the account. Your paid-until date changes after approval.",
+        text: "Payment sent. Pathoniq will check the account. Your paid-until date changes after approval.",
       });
       await loadBill();
     } catch (err) {
@@ -281,7 +281,7 @@ export default function Settings() {
 
   const cancelPlanPay = async (r) => {
     const ok = window.confirm(
-      "Cancel this payment request? If you already sent the money, Aponiq will not refund it automatically. You can send the TrxID again after the cancel."
+      "Cancel this payment request? If you already sent the money, Pathoniq will not refund it automatically. You can send the TrxID again after the cancel."
     );
     if (!ok) return;
     setBillNote(null);
@@ -301,7 +301,7 @@ export default function Settings() {
       const blob = new Blob([JSON.stringify(r.data)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `aponiq-backup-${centerInfo?.name ? centerInfo.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() + "-" : ""}${dhakaDay()}.json`;
+      a.download = `pathoniq-backup-${centerInfo?.name ? centerInfo.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() + "-" : ""}${dhakaDay()}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
       setBackupNote({ type: "ok", text: "Backup downloaded. Keep the file in a safe place, for example Google Drive." });
@@ -322,11 +322,11 @@ export default function Settings() {
     try {
       parsed = JSON.parse(await file.text());
     } catch {
-      setBackupNote({ type: "error", text: "This file is not a valid Aponiq backup file." });
+      setBackupNote({ type: "error", text: "This file is not a valid Pathoniq backup file." });
       return;
     }
-    if (parsed?.app !== "Aponiq") {
-      setBackupNote({ type: "error", text: "This file is not a valid Aponiq backup file." });
+    if (parsed?.app !== "Pathoniq") {
+      setBackupNote({ type: "error", text: "This file is not a valid Pathoniq backup file." });
       return;
     }
     const count = Object.values(parsed.data || {}).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0);
@@ -571,13 +571,22 @@ export default function Settings() {
 
         <Card
           title="Pay plan fee"
-          subtitle="Send one month (30 days) of your plan fee to Aponiq by bKash or Nagad. Aponiq support checks it and adds the days."
+          subtitle="Send one month (30 days) of your plan fee to Pathoniq by bKash or Nagad. Pathoniq support checks it and adds the days."
         >
           {bill === null ? (
             <p className="text-sm text-gray-500">Could not load the plan payment details.</p>
           ) : (
             <>
               <Note note={billNote} />
+              {bill.paymentReminderAt &&
+                !(bill.subscriptionEndsAt && new Date(bill.subscriptionEndsAt) > new Date()) &&
+                !pendingPlanPay && (
+                  <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    <span className="font-semibold">Payment reminder from Pathoniq.</span> Sent on{" "}
+                    {new Date(bill.paymentReminderAt).toLocaleDateString()}. Please pay the plan fee to keep all features
+                    open.
+                  </div>
+                )}
               <div className="grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-3 text-sm">
                 <div>
                   <p className="text-xs text-gray-500">Plan</p>
@@ -595,12 +604,12 @@ export default function Settings() {
 
               {pendingPlanPay ? (
                 <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                  <div className="font-semibold">Waiting for Aponiq to check your payment</div>
-                  <p className="mt-1 text-xs">
+                  <div className="font-semibold">Waiting for Pathoniq to check your payment</div>
+                  <p className="mt-1 text-sm">
                     You sent ৳{Number(pendingPlanPay.amount).toLocaleString("en-IN")} by {APP[pendingPlanPay.method]} · TrxID{" "}
-                    <span className="font-mono">{pendingPlanPay.trxId}</span>
+                    <span className="font-mono text-base font-semibold">{pendingPlanPay.trxId}</span>
                   </p>
-                  <p className="mt-0.5 text-xs">Your paid-until date changes after Aponiq approves it.</p>
+                  <p className="mt-0.5 text-xs">Your paid-until date changes after Pathoniq approves it.</p>
                   <button
                     type="button"
                     onClick={() => cancelPlanPay(pendingPlanPay)}
@@ -632,7 +641,7 @@ export default function Settings() {
                 </div>
               ) : (
                 <p className="mt-4 text-sm text-gray-500">
-                  Aponiq has not added a payment number yet. Support will contact you for payment.
+                  Pathoniq has not added a payment number yet. Support will contact you for payment.
                 </p>
               )}
 
@@ -653,7 +662,7 @@ export default function Settings() {
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2 text-gray-400">
-                            <span className="font-mono">{r.trxId}</span>
+                            <span className="font-mono text-sm">{r.trxId}</span>
                             <span>{new Date(r.createdAt).toLocaleDateString()}</span>
                           </div>
                           {r.status === "declined" && r.reason && (
@@ -669,7 +678,7 @@ export default function Settings() {
           )}
         </Card>
 
-        <Card title="Your plan" subtitle="Change your plan up or down. Aponiq support approves the change.">
+        <Card title="Your plan" subtitle="Change your plan up or down. Pathoniq support approves the change.">
           <div className="flex items-center gap-3">
             <span className="rounded-full bg-indigo-50 px-3 py-1 text-sm font-semibold text-indigo-700">
               {planOf(centerInfo?.plan).name} plan
@@ -689,7 +698,7 @@ export default function Settings() {
             {centerInfo?.requestedPlan ? (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
                 <p>
-                  You asked to change to the <strong>{planOf(centerInfo.requestedPlan).name}</strong> plan. Aponiq support
+                  You asked to change to the <strong>{planOf(centerInfo.requestedPlan).name}</strong> plan. Pathoniq support
                   will contact you to finish the change and payment.
                 </p>
                 <button
@@ -748,7 +757,7 @@ export default function Settings() {
                   {savingPlan ? "Sending..." : planChoice ? `Request ${planOf(planChoice).name} plan` : "Pick a plan first"}
                 </button>
                 <p className="mt-2 text-xs text-gray-500">
-                  Your new plan starts after Aponiq support approves it. Existing students and batches stay.
+                  Your new plan starts after Pathoniq support approves it. Existing students and batches stay.
                 </p>
               </>
             ) : (
@@ -819,7 +828,7 @@ export default function Settings() {
             </button>
           </form>
           <p className="mt-3 text-xs text-gray-500">
-            Send the payment first. Then send the TrxID here. Aponiq adds 30 days after it checks the account.
+            Send the payment first. Then send the TrxID here. Pathoniq adds 30 days after it checks the account.
           </p>
         </Modal>
       )}

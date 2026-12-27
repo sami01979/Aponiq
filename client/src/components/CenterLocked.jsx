@@ -25,7 +25,7 @@ const paySteps = (app, type) =>
 
 // Full-screen gate for an approved center that has not paid its plan fee yet.
 // The center admin pays here; other roles see a short notice. The screen unlocks
-// by itself when Aponiq approves the payment.
+// by itself when Pathoniq approves the payment.
 export default function CenterLocked() {
   const { user, refresh, logout } = useAuth();
   const isAdmin = user.role === "admin";
@@ -97,7 +97,7 @@ export default function CenterLocked() {
       setMethod(null);
       setNote({
         type: "ok",
-        text: "Payment sent. Aponiq will check the account. Your features unlock after approval.",
+        text: "Payment sent. Pathoniq will check the account. Your features unlock after approval.",
       });
       await loadBill();
     } catch (err) {
@@ -109,7 +109,7 @@ export default function CenterLocked() {
 
   const cancelPay = async (r) => {
     const ok = window.confirm(
-      "Cancel this payment request? If you already sent the money, Aponiq will not refund it automatically. You can send the TrxID again after the cancel."
+      "Cancel this payment request? If you already sent the money, Pathoniq will not refund it automatically. You can send the TrxID again after the cancel."
     );
     if (!ok) return;
     setNote(null);
@@ -143,9 +143,9 @@ export default function CenterLocked() {
       <main className="mx-auto max-w-lg p-4 sm:p-6">
         {isAdmin ? (
           <section className="rounded-2xl bg-white p-5 shadow sm:p-6">
-            <h1 className="font-display text-xl font-semibold">Pay your plan fee to unlock Aponiq</h1>
+            <h1 className="font-display text-xl font-semibold">Pay your plan fee to unlock Pathoniq</h1>
             <p className="mt-1 text-sm text-gray-500">
-              Your center is approved. All features stay locked until Aponiq approves your plan fee payment.
+              Your center is approved. All features stay locked until Pathoniq approves your plan fee payment.
             </p>
 
             {bill === null ? (
@@ -165,6 +165,16 @@ export default function CenterLocked() {
                   </div>
                 )}
 
+                {bill.paymentReminderAt &&
+                  !(bill.subscriptionEndsAt && new Date(bill.subscriptionEndsAt) > new Date()) &&
+                  !pendingPay && (
+                    <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                      <span className="font-semibold">Payment reminder from Pathoniq.</span> Sent on{" "}
+                      {new Date(bill.paymentReminderAt).toLocaleDateString()}. Please pay the plan fee to unlock all
+                      features.
+                    </div>
+                  )}
+
                 <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-3 text-sm">
                   <div>
                     <p className="text-xs text-gray-500">Plan</p>
@@ -182,12 +192,12 @@ export default function CenterLocked() {
 
                 {pendingPay ? (
                   <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                    <div className="font-semibold">Waiting for Aponiq to check your payment</div>
-                    <p className="mt-1 text-xs">
+                    <div className="font-semibold">Waiting for Pathoniq to check your payment</div>
+                    <p className="mt-1 text-sm">
                       You sent ৳{Number(pendingPay.amount).toLocaleString("en-IN")} by {APP[pendingPay.method]} · TrxID{" "}
-                      <span className="font-mono">{pendingPay.trxId}</span>
+                      <span className="font-mono text-base font-semibold">{pendingPay.trxId}</span>
                     </p>
-                    <p className="mt-0.5 text-xs">Your features unlock as soon as Aponiq approves it.</p>
+                    <p className="mt-0.5 text-xs">Your features unlock as soon as Pathoniq approves it.</p>
                     <button
                       type="button"
                       onClick={() => cancelPay(pendingPay)}
@@ -219,7 +229,7 @@ export default function CenterLocked() {
                   </div>
                 ) : (
                   <p className="mt-4 text-sm text-gray-500">
-                    Aponiq has not added a payment number yet. Support will contact you for payment.
+                    Pathoniq has not added a payment number yet. Support will contact you for payment.
                   </p>
                 )}
 
@@ -242,7 +252,7 @@ export default function CenterLocked() {
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2 text-gray-400">
-                            <span className="font-mono">{r.trxId}</span>
+                            <span className="font-mono text-sm">{r.trxId}</span>
                             <span>{new Date(r.createdAt).toLocaleDateString()}</span>
                           </div>
                           {r.status === "declined" && r.reason && (
@@ -261,8 +271,8 @@ export default function CenterLocked() {
             <ShieldAlert size={32} className="mx-auto text-amber-500" />
             <h1 className="mt-3 font-display text-xl font-semibold">Features are locked</h1>
             <p className="mt-2 text-sm text-gray-600">
-              Your center has not paid the Aponiq plan fee yet. Ask the center admin to pay. All features unlock after
-              Aponiq approves the payment.
+              Your center has not paid the Pathoniq plan fee yet. Ask the center admin to pay. All features unlock after
+              Pathoniq approves the payment.
             </p>
             <button
               type="button"
@@ -334,7 +344,7 @@ export default function CenterLocked() {
             </button>
           </form>
           <p className="mt-3 text-xs text-gray-500">
-            Send the payment first. Then send the TrxID here. Aponiq adds 30 days after it checks the account.
+            Send the payment first. Then send the TrxID here. Pathoniq adds 30 days after it checks the account.
           </p>
         </Modal>
       )}

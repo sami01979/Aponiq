@@ -22,11 +22,11 @@ export function AuthProvider({ children }) {
       setUser(null);
       setNotice(e.detail || "");
     };
-    window.addEventListener("aponiq:session-ended", onEnded);
-    return () => window.removeEventListener("aponiq:session-ended", onEnded);
+    window.addEventListener("pathoniq:session-ended", onEnded);
+    return () => window.removeEventListener("pathoniq:session-ended", onEnded);
   }, []);
 
-  // Pick up changes made by Aponiq support (for example a plan change) when the tab is focused again
+  // Pick up changes made by Pathoniq support (for example a plan change) when the tab is focused again
   useEffect(() => {
     if (!user) return;
     const onFocus = () => {
@@ -43,10 +43,10 @@ export function AuthProvider({ children }) {
         .catch(() => {});
     };
     window.addEventListener("focus", onFocus);
-    window.addEventListener("aponiq:payment-required", onLocked);
+    window.addEventListener("pathoniq:payment-required", onLocked);
     return () => {
       window.removeEventListener("focus", onFocus);
-      window.removeEventListener("aponiq:payment-required", onLocked);
+      window.removeEventListener("pathoniq:payment-required", onLocked);
     };
   }, [user]);
 

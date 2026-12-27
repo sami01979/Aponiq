@@ -29,6 +29,47 @@ const input =
   "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25";
 
 export default function CenterPayments() {
+  // Payment numbers where centers send their plan fee
+  const [pay, setPay] = useState({ bkashNumber: "", bkashType: "personal", nagadNumber: "", nagadType: "personal" });
+  const [payNote, setPayNote] = useState(null);
+  const [savingPay, setSavingPay] = useState(false);
+
+  useEffect(() => {
+    api
+      .get("/center-payments/settings")
+      .then((r) => setPay(r.data.settings))
+      .catch(() => {});
+  }, []);
+
+  const savePay = async (e) => {
+    e.preventDefault();
+    setPayNote(null);
+    const bkashNumber = pay.bkashNumber.trim();
+    const nagadNumber = pay.nagadNumber.trim();
+    if ((bkashNumber && !/^01\d{9}$/.test(bkashNumber)) || (nagadNumber && !/^01\d{9}$/.test(nagadNumber))) {
+      setPayNote({ type: "error", text: "A payment number must be 11 digits and start with 01." });
+      return;
+    }
+    setSavingPay(true);
+    try {
+      const r = await api.patch("/center-payments/settings", {
+        bkashNumber,
+        bkashType: pay.bkashType,
+        nagadNumber,
+        nagadType: pay.nagadType,
+      });
+      setPay(r.data.settings);
+      setPayNote({
+        type: "ok",
+        text: bkashNumber || nagadNumber ? "Payment numbers saved. Centers can now pay their plan fee from the app." : "Payment numbers removed. Centers will not see a pay button.",
+      });
+    } catch (err) {
+      setPayNote({ type: "error", text: err.response?.data?.message || "Could not save the payment numbers" });
+    } finally {
+      setSavingPay(false);
+    }
+  };
+
   const [status, setStatus] = useState("pending");
   const [requests, setRequests] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -115,9 +156,76 @@ export default function CenterPayments() {
       <div className="mb-5">
         <h1 className="font-display text-2xl font-semibold">Center Payments</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Check center plan payments. Approve the money that arrived to add 30 days, or decline with a reason.
+          Set the numbers where centers send their plan fee. Check their payments. Approve the money that arrived to add
+          30 days, or decline with a reason.
         </p>
       </div>
+
+      <section className="mb-5 rounded-2xl bg-white p-5 shadow">
+        <h2 className="text-base font-semibold">Payment numbers for centers</h2>
+        <p className="mt-0.5 text-sm text-gray-500">
+          {pay.bkashNumber || pay.nagadNumber
+            ? `bKash: ${pay.bkashNumber || "not set"} · Nagad: ${pay.nagadNumber || "not set"}`
+            : "No number set yet. Centers cannot pay from the app until you add one."}
+        </p>
+        <form onSubmit={savePay} className="mt-4 space-y-4">
+          {payNote && (
+            <div
+              role={payNote.type === "error" ? "alert" : "status"}
+              className={`rounded-lg border px-3 py-2 text-sm ${
+                payNote.type === "error"
+                  ? "border-red-200 bg-red-50 text-red-700"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-800"
+              }`}
+            >
+              {payNote.text}
+            </div>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[
+              ["bkash", "bKash"],
+              ["nagad", "Nagad"],
+            ].map(([key, label]) => (
+              <div key={key} className="grid gap-2 sm:grid-cols-[1fr_8.5rem]">
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium text-gray-700">{label} number</span>
+                  <input
+                    className={input}
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={11}
+                    placeholder="Leave empty to turn off"
+                    value={pay[`${key}Number`]}
+                    onChange={(e) => setPay({ ...pay, [`${key}Number`]: e.target.value })}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium text-gray-700">Account type</span>
+                  <select
+                    className={input}
+                    value={pay[`${key}Type`]}
+                    onChange={(e) => setPay({ ...pay, [`${key}Type`]: e.target.value })}
+                  >
+                    <option value="personal">Personal</option>
+                    <option value="merchant">Merchant</option>
+                  </select>
+                </label>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-gray-500">
+            Center admins send their monthly plan fee to these numbers, then send the TrxID. They use "Send Money" for a
+            Personal number and "Payment" for a Merchant number. The app shows the right steps. If both numbers are empty,
+            centers see a message to contact support.
+          </p>
+          <button
+            disabled={savingPay}
+            className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+          >
+            {savingPay ? "Saving..." : "Save payment numbers"}
+          </button>
+        </form>
+      </section>
 
       {notice && (
         <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
@@ -194,10 +302,10 @@ export default function CenterPayments() {
                   <span className="font-medium text-gray-800">{r.receiverNumber}</span>
                 </div>
                 <div>
-                  From: <span className="font-medium text-gray-800">{r.senderNumber}</span>
+                  From: <span className="text-sm font-medium text-gray-800">{r.senderNumber}</span>
                 </div>
                 <div className="sm:col-span-2">
-                  TrxID: <span className="font-mono font-semibold text-gray-800">{r.trxId}</span>
+                  TrxID: <span className="font-mono text-sm font-semibold text-gray-800">{r.trxId}</span>
                 </div>
               </div>
 
@@ -254,7 +362,7 @@ export default function CenterPayments() {
         <Modal title="Approve center payment" onClose={() => !reviewing && setApproveReq(null)}>
           <div className="mb-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
             <div className="font-semibold">{approveReq.center?.name}</div>
-            <div className="mt-1 text-xs text-gray-600">
+            <div className="mt-1 text-sm text-gray-600">
               {PLAN_LABEL[approveReq.plan] || approveReq.plan} plan · Sent {taka(approveReq.amount)} ·{" "}
               {APP[approveReq.method] || approveReq.method} from {approveReq.senderNumber} · TrxID{" "}
               <span className="font-mono font-semibold">{approveReq.trxId}</span>
@@ -296,7 +404,7 @@ export default function CenterPayments() {
         <Modal title="Decline center payment" onClose={() => !reviewing && setDeclineReq(null)}>
           <div className="mb-3 text-sm text-gray-600">
             {declineReq.center?.name} · {taka(declineReq.amount)} · TrxID{" "}
-            <span className="font-mono">{declineReq.trxId}</span>
+            <span className="font-mono font-semibold">{declineReq.trxId}</span>
           </div>
           <form onSubmit={submitDecline} className="space-y-3">
             {declineError && (

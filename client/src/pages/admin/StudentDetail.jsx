@@ -276,7 +276,7 @@ export default function StudentDetail() {
         <Modal title={`ID card: ${student.name}`} onClose={() => setCardOpen(false)}>
           <div className="print-area mx-auto max-w-sm rounded-2xl border border-gray-300 bg-white p-5 text-gray-900 shadow-sm">
             <div className="flex items-center justify-between gap-2 border-b border-dashed border-gray-300 pb-3">
-              <div className="text-base font-bold leading-tight text-indigo-700">{user?.centerName || "Aponiq"}</div>
+              <div className="text-base font-bold leading-tight text-indigo-700">{user?.centerName || "Pathoniq"}</div>
               <div className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-indigo-700">
                 Student ID
               </div>
@@ -321,7 +321,7 @@ export default function StudentDetail() {
             </dl>
             <div className="mt-4 flex items-center justify-between border-t border-dashed border-gray-300 pt-3 text-[11px] text-gray-500">
               <span>{student.isActive ? "Active student" : "Inactive"}</span>
-              <span>Made with Aponiq</span>
+              <span>Made with Pathoniq</span>
             </div>
           </div>
           <button

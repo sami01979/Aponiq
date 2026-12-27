@@ -96,7 +96,7 @@ export default function Messages() {
           <MessageCircle size={20} className="text-indigo-700" /> Messages
         </h1>
         <p className="mt-2 text-sm text-gray-600">
-          Messages are not included in the {user?.centerPlan || "basic"} plan. Ask Aponiq support to move your center to
+          Messages are not included in the {user?.centerPlan || "basic"} plan. Ask Pathoniq support to move your center to
           Standard or Pro.
         </p>
       </div>
@@ -110,7 +110,7 @@ export default function Messages() {
           <MessageCircle size={20} className="text-indigo-700" /> Messages
         </h1>
         <p className="mt-1 text-sm text-gray-500">
-          Send a direct message to a parent. It shows in their Aponiq app as a notification.
+          Send a direct message to a parent. It shows in their Pathoniq app as a notification.
         </p>
       </div>
 
@@ -264,7 +264,7 @@ export default function Messages() {
                   </button>
                 </div>
                 <p className="mt-2 text-xs text-gray-400">
-                  The parent sees this as a notification in the Aponiq app. A tap opens this conversation.
+                  The parent sees this as a notification in the Pathoniq app. A tap opens this conversation.
                 </p>
               </form>
             </>

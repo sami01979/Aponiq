@@ -38,7 +38,7 @@ export default function Login() {
   if (linkToken && linking) {
     return (
       <AuthShell title="Signing in" subtitle="Please wait a moment.">
-        <p className="text-sm text-gray-500">Opening your Aponiq account...</p>
+        <p className="text-sm text-gray-500">Opening your Pathoniq account...</p>
       </AuthShell>
     );
   }

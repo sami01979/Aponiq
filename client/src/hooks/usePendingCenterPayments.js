@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import api from "../api/axios";
 
 // Tell every open listener that a center payment was checked, so the Payments badge refreshes at once
-export const notifyCenterPayments = () => window.dispatchEvent(new Event("aponiq:centerPayments"));
+export const notifyCenterPayments = () => window.dispatchEvent(new Event("pathoniq:centerPayments"));
 
 // Polls the number of center plan payments waiting for the super admin to check
 export default function usePendingCenterPayments(enabled = true) {
@@ -24,11 +24,11 @@ export default function usePendingCenterPayments(enabled = true) {
     refresh();
     const timer = setInterval(refresh, 30000);
     const onChange = () => refresh();
-    window.addEventListener("aponiq:centerPayments", onChange);
+    window.addEventListener("pathoniq:centerPayments", onChange);
     window.addEventListener("focus", onChange);
     return () => {
       clearInterval(timer);
-      window.removeEventListener("aponiq:centerPayments", onChange);
+      window.removeEventListener("pathoniq:centerPayments", onChange);
       window.removeEventListener("focus", onChange);
     };
   }, [enabled, refresh]);

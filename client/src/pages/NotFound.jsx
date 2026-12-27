@@ -5,7 +5,7 @@ import Logo from "../components/Logo";
 export default function NotFound() {
   return (
     <div className="min-h-screen bg-[#f5f1e8] px-5 py-6">
-      <Link to="/" aria-label="Aponiq home">
+      <Link to="/" aria-label="Pathoniq home">
         <Logo dark />
       </Link>
 
@@ -16,7 +16,7 @@ export default function NotFound() {
             This page does not exist.
           </h1>
           <p className="mt-3 text-gray-600">
-            The link may be old, or the page may have moved. Go back to Aponiq and try again.
+            The link may be old, or the page may have moved. Go back to Pathoniq and try again.
           </p>
           <Link
             to="/"

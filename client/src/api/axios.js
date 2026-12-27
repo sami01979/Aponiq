@@ -16,11 +16,11 @@ api.interceptors.response.use(
       (response?.status === 401 && url !== "/auth/login") || response?.data?.code === "SESSION_ENDED";
 
     if (ended && !silent) {
-      window.dispatchEvent(new CustomEvent("aponiq:session-ended", { detail: response?.data?.message || "" }));
+      window.dispatchEvent(new CustomEvent("pathoniq:session-ended", { detail: response?.data?.message || "" }));
     }
     // Center became locked (plan fee unpaid): reload the user so the pay screen shows
     if (response?.data?.code === "PAYMENT_REQUIRED") {
-      window.dispatchEvent(new CustomEvent("aponiq:payment-required"));
+      window.dispatchEvent(new CustomEvent("pathoniq:payment-required"));
     }
     return Promise.reject(error);
   }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import api from "../api/axios";
 
 // Tell every open listener that messages were read or sent, so badges refresh at once
-export const notifyMessages = () => window.dispatchEvent(new Event("aponiq:messages"));
+export const notifyMessages = () => window.dispatchEvent(new Event("pathoniq:messages"));
 
 // Polls the unread message count for the notification badge
 export default function useUnreadMessages(enabled = true) {
@@ -24,11 +24,11 @@ export default function useUnreadMessages(enabled = true) {
     refresh();
     const timer = setInterval(refresh, 30000);
     const onChange = () => refresh();
-    window.addEventListener("aponiq:messages", onChange);
+    window.addEventListener("pathoniq:messages", onChange);
     window.addEventListener("focus", onChange);
     return () => {
       clearInterval(timer);
-      window.removeEventListener("aponiq:messages", onChange);
+      window.removeEventListener("pathoniq:messages", onChange);
       window.removeEventListener("focus", onChange);
     };
   }, [enabled, refresh]);
