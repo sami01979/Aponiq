@@ -60,11 +60,8 @@ cd server
 npm run seed:demo
 ```
 
-Demo logins (password `demo1234`):
-
-- Admin: `01309000001`
-- Teachers: `01309000002`, `01309000003`, `01309000004`
-- Parents: `01309000005` to `01309000010`
+The script prints the demo admin, teacher and parent logins when it finishes.
+Use the demo data for local testing only. Do not seed demo data on the live server.
 
 Super admin: run `node src/scripts/seedSuperAdmin.js` with `SUPERADMIN_NAME`, `SUPERADMIN_PHONE` and `SUPERADMIN_PASSWORD` in `.env`.
 
@@ -75,9 +72,9 @@ cd server
 npm test
 ```
 
-The tests use a separate database (`aponiq_test`) on the MongoDB in `MONGO_URI`.
+The tests use a separate test database on the MongoDB in `MONGO_URI`.
 They drop that database when they finish. They never touch your real data.
-To use another test database, set `TEST_MONGO_URI`.
+To use another test database, set `TEST_MONGO_URI` in `server/.env`.
 
 ## Production
 

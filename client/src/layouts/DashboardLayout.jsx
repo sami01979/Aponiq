@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   BarChart3,
   Building2,
@@ -61,6 +61,7 @@ const ROLE_LABEL = {
 };
 
 function SidebarContent({ user, onNavigate, onLogout, unread = 0, pendingPayments = 0, pendingCenterPayments = 0 }) {
+  const home = (NAV[user.role] || [])[0]?.to || "/";
   const counts = { messages: unread, payments: pendingPayments, centerPayments: pendingCenterPayments };
   // Basic plan has no messages, so the Messages link stays hidden
   const items = (NAV[user.role] || [])
@@ -70,7 +71,9 @@ function SidebarContent({ user, onNavigate, onLogout, unread = 0, pendingPayment
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 py-6">
-        <Logo subtitle={user.centerName} />
+        <Link to={home} onClick={onNavigate} aria-label="Go to dashboard" className="inline-block">
+          <Logo subtitle={user.centerName} />
+        </Link>
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3">
@@ -117,6 +120,7 @@ export default function DashboardLayout() {
   const unread = useUnreadMessages(user?.role === "admin" && user?.messagesEnabled);
   const pendingPayments = usePendingPayments(user?.role === "admin");
   const pendingCenterPayments = usePendingCenterPayments(user?.role === "superadmin");
+  const home = (NAV[user?.role] || [])[0]?.to || "/";
 
   useEffect(() => {
     if (!open) return;
@@ -143,7 +147,9 @@ export default function DashboardLayout() {
       </aside>
 
       <header className="sticky top-0 z-30 flex items-center justify-between bg-indigo-900 px-4 py-3 md:hidden">
-        <Logo />
+        <Link to={home} aria-label="Go to dashboard">
+          <Logo />
+        </Link>
         <button aria-label="Open menu" onClick={() => setOpen(true)} className="p-1 text-white">
           <Menu size={24} />
         </button>

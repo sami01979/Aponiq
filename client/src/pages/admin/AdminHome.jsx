@@ -400,91 +400,6 @@ export default function AdminHome() {
         </StatCard>
       </div>
 
-      {/* Chart + absent teachers */}
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <section className="rounded-xl bg-white p-5 shadow">
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold">Fee collection, last 7 days</h2>
-            {d && <span className="text-sm text-gray-500">Total {taka(weekTotal)}</span>}
-          </div>
-          {d ? (
-            <WeekChart days={d.last7} />
-          ) : (
-            <div className="h-44 animate-pulse rounded-lg bg-gray-100" />
-          )}
-        </section>
-
-        <section className="rounded-xl bg-white p-5 shadow">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">Teachers absent today</h2>
-            <Link to="/admin/teacher-attendance" className="text-sm font-medium text-indigo-700 hover:underline">
-              View
-            </Link>
-          </div>
-          {!d ? (
-            <Skeleton className="h-16 w-full" />
-          ) : teachers.total === 0 ? (
-            <p className="text-sm text-gray-500">No active teachers yet.</p>
-          ) : teachers.marked === 0 ? (
-            <div className="rounded-xl border border-dashed border-gray-200 p-4 text-sm text-gray-500">
-              Teacher attendance has not been taken today.{" "}
-              <Link to="/admin/teacher-attendance" className="font-medium text-indigo-700 hover:underline">
-                Take attendance
-              </Link>
-            </div>
-          ) : teachers.absent.length === 0 ? (
-            <div className="flex items-center gap-2 rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
-              <UserCheck size={18} /> Every teacher is present today.
-            </div>
-          ) : (
-            <ul className="divide-y divide-gray-100">
-              {teachers.absent.map((t) => (
-                <li key={t.teacherId} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <span className="flex items-center gap-2">
-                    <UserX size={15} className="text-red-600" />
-                    {t.name}
-                  </span>
-                  <CallChip phone={t.phone} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      {/* Attendance chart */}
-      <section className="mt-4 rounded-xl bg-white p-5 shadow">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Student attendance, last 7 days</h2>
-          {d && students.percent !== null && (
-            <span className="text-sm text-gray-500">Today {students.percent}% present</span>
-          )}
-        </div>
-        {d ? (
-          <AttendanceChart days={d.last7Attendance || []} />
-        ) : (
-          <div className="h-32 animate-pulse rounded-lg bg-gray-100" />
-        )}
-      </section>
-
-      {/* Income vs expenses chart */}
-      <section className="mt-4 rounded-xl bg-white p-5 shadow">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Income vs expenses, last 6 months</h2>
-          {d?.trend?.length > 0 && (
-            <span className="text-sm text-gray-500">
-              This month: {taka(d.trend[d.trend.length - 1].income)} income, {taka(d.trend[d.trend.length - 1].expenses)}{" "}
-              expenses
-            </span>
-          )}
-        </div>
-        {d ? (
-          <IncomeExpenseChart months={d.trend || []} />
-        ) : (
-          <div className="h-44 animate-pulse rounded-lg bg-gray-100" />
-        )}
-      </section>
-
       {/* Today's classes + overdue fees */}
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.3fr]">
         <section className="rounded-xl bg-white p-5 shadow">
@@ -573,6 +488,91 @@ export default function AdminHome() {
           )}
         </section>
       </div>
+
+      {/* Chart + absent teachers */}
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <section className="rounded-xl bg-white p-5 shadow">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold">Fee collection, last 7 days</h2>
+            {d && <span className="text-sm text-gray-500">Total {taka(weekTotal)}</span>}
+          </div>
+          {d ? (
+            <WeekChart days={d.last7} />
+          ) : (
+            <div className="h-44 animate-pulse rounded-lg bg-gray-100" />
+          )}
+        </section>
+
+        <section className="rounded-xl bg-white p-5 shadow">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Teachers absent today</h2>
+            <Link to="/admin/teacher-attendance" className="text-sm font-medium text-indigo-700 hover:underline">
+              View
+            </Link>
+          </div>
+          {!d ? (
+            <Skeleton className="h-16 w-full" />
+          ) : teachers.total === 0 ? (
+            <p className="text-sm text-gray-500">No active teachers yet.</p>
+          ) : teachers.marked === 0 ? (
+            <div className="rounded-xl border border-dashed border-gray-200 p-4 text-sm text-gray-500">
+              Teacher attendance has not been taken today.{" "}
+              <Link to="/admin/teacher-attendance" className="font-medium text-indigo-700 hover:underline">
+                Take attendance
+              </Link>
+            </div>
+          ) : teachers.absent.length === 0 ? (
+            <div className="flex items-center gap-2 rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
+              <UserCheck size={18} /> Every teacher is present today.
+            </div>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {teachers.absent.map((t) => (
+                <li key={t.teacherId} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <span className="flex items-center gap-2">
+                    <UserX size={15} className="text-red-600" />
+                    {t.name}
+                  </span>
+                  <CallChip phone={t.phone} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {/* Attendance chart */}
+      <section className="mt-4 rounded-xl bg-white p-5 shadow">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">Student attendance, last 7 days</h2>
+          {d && students.percent !== null && (
+            <span className="text-sm text-gray-500">Today {students.percent}% present</span>
+          )}
+        </div>
+        {d ? (
+          <AttendanceChart days={d.last7Attendance || []} />
+        ) : (
+          <div className="h-32 animate-pulse rounded-lg bg-gray-100" />
+        )}
+      </section>
+
+      {/* Income vs expenses chart */}
+      <section className="mt-4 rounded-xl bg-white p-5 shadow">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">Income vs expenses, last 6 months</h2>
+          {d?.trend?.length > 0 && (
+            <span className="text-sm text-gray-500">
+              This month: {taka(d.trend[d.trend.length - 1].income)} income, {taka(d.trend[d.trend.length - 1].expenses)}{" "}
+              expenses
+            </span>
+          )}
+        </div>
+        {d ? (
+          <IncomeExpenseChart months={d.trend || []} />
+        ) : (
+          <div className="h-44 animate-pulse rounded-lg bg-gray-100" />
+        )}
+      </section>
     </div>
   );
 }
