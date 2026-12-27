@@ -43,8 +43,11 @@ const studentWithParents = {
   populate: { path: "parents", select: "name phone" },
 };
 
-// Clears the cached admin home data of one center (call after big changes, if needed)
-export const clearAdminDashboardCache = (center) => adminCache.del(String(center));
+// Clears the cached admin home data: one center, or all centers when no center is given
+export const clearAdminDashboardCache = (center) => {
+  if (center) adminCache.del(String(center));
+  else adminCache.clear();
+};
 
 // Collects the admin home data from the database
 const buildAdminDashboard = async (center) => {

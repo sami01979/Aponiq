@@ -27,6 +27,7 @@ import centerRoutes from "./routes/center.routes.js";
 import reportRoutes from "./routes/report.routes.js";
 import expenseRoutes from "./routes/expense.routes.js";
 import backupRoutes from "./routes/backup.routes.js";
+import { clearAdminDashboardCache } from "./controllers/dashboard.controller.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -46,6 +47,16 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use("/api", apiLimiter);
+
+// Any successful change clears the cached admin home data, so new payments and approvals show at once
+app.use("/api", (req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.on("finish", () => {
+      if (res.statusCode < 400) clearAdminDashboardCache();
+    });
+  }
+  next();
+});
 
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
