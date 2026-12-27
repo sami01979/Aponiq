@@ -25,5 +25,7 @@ const feeSchema = new mongoose.Schema(
 
 feeSchema.index({ enrollment: 1, month: 1 }, { unique: true });
 feeSchema.index({ student: 1, month: -1 });
+feeSchema.index({ center: 1, month: 1 });
+feeSchema.index({ center: 1, "payments.paidAt": 1 });
 
 export default mongoose.model("Fee", feeSchema);

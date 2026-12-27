@@ -28,6 +28,10 @@ const batchSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+batchSchema.index({ center: 1, isActive: 1 });
+batchSchema.index({ center: 1, teacher: 1 });
+batchSchema.index({ center: 1, "slots.teacher": 1 });
+
 // Class teacher or any period teacher
 batchSchema.methods.hasTeacher = function (userId) {
   const id = String(userId);

@@ -1,36 +1,58 @@
+import { Suspense, lazy } from "react";
 import { Route, Routes } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import DashboardLayout from "./layouts/DashboardLayout";
 import ParentLayout from "./layouts/ParentLayout";
-import Login from "./pages/auth/Login";
-import Register from "./pages/auth/Register";
 import Landing from "./pages/Landing";
-import AdminHome from "./pages/admin/AdminHome";
-import Students from "./pages/admin/Students";
-import StudentDetail from "./pages/admin/StudentDetail";
-import People from "./pages/admin/People";
-import Batches from "./pages/admin/Batches";
-import BatchDetail from "./pages/admin/BatchDetail";
-import Fees from "./pages/admin/Fees";
-import Announcements from "./pages/admin/Announcements";
-import Messages from "./pages/admin/Messages";
-import Reports from "./pages/admin/Reports";
-import Settings from "./pages/admin/Settings";
-import Attendance from "./pages/shared/Attendance";
-import TeacherAttendance from "./pages/admin/TeacherAttendance";
-import Exams from "./pages/shared/Exams";
-import AnnouncementFeed from "./pages/shared/AnnouncementFeed";
-import TeacherHome from "./pages/teacher/TeacherHome";
-import ParentHome from "./pages/parent/ParentHome";
-import ParentAttendance from "./pages/parent/ParentAttendance";
-import ParentFees from "./pages/parent/ParentFees";
-import ParentResults from "./pages/parent/ParentResults";
-import ParentNotices from "./pages/parent/ParentNotices";
-import ParentMessages from "./pages/parent/ParentMessages";
-import NotFound from "./pages/NotFound";
-import Centers from "./pages/superadmin/Centers";
-import CenterPayments from "./pages/superadmin/Payments";
-import SuperAdminSettings from "./pages/superadmin/Settings";
+
+// Pages load on demand, so the first screen does not download the whole app
+const Login = lazy(() => import("./pages/auth/Login"));
+const Register = lazy(() => import("./pages/auth/Register"));
+const AdminHome = lazy(() => import("./pages/admin/AdminHome"));
+const Students = lazy(() => import("./pages/admin/Students"));
+const StudentDetail = lazy(() => import("./pages/admin/StudentDetail"));
+const People = lazy(() => import("./pages/admin/People"));
+const Batches = lazy(() => import("./pages/admin/Batches"));
+const BatchDetail = lazy(() => import("./pages/admin/BatchDetail"));
+const Fees = lazy(() => import("./pages/admin/Fees"));
+const Announcements = lazy(() => import("./pages/admin/Announcements"));
+const Messages = lazy(() => import("./pages/admin/Messages"));
+const Reports = lazy(() => import("./pages/admin/Reports"));
+const Settings = lazy(() => import("./pages/admin/Settings"));
+const Attendance = lazy(() => import("./pages/shared/Attendance"));
+const TeacherAttendance = lazy(() => import("./pages/admin/TeacherAttendance"));
+const Exams = lazy(() => import("./pages/shared/Exams"));
+const AnnouncementFeed = lazy(() => import("./pages/shared/AnnouncementFeed"));
+const TeacherHome = lazy(() => import("./pages/teacher/TeacherHome"));
+const ParentHome = lazy(() => import("./pages/parent/ParentHome"));
+const ParentAttendance = lazy(() => import("./pages/parent/ParentAttendance"));
+const ParentFees = lazy(() => import("./pages/parent/ParentFees"));
+const ParentResults = lazy(() => import("./pages/parent/ParentResults"));
+const ParentNotices = lazy(() => import("./pages/parent/ParentNotices"));
+const ParentMessages = lazy(() => import("./pages/parent/ParentMessages"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const Centers = lazy(() => import("./pages/superadmin/Centers"));
+const CenterPayments = lazy(() => import("./pages/superadmin/Payments"));
+const SuperAdminSettings = lazy(() => import("./pages/superadmin/Settings"));
+
+function PageLoader() {
+  return (
+    <div className="grid min-h-[50vh] place-items-center bg-[#f7f5f0]">
+      <div
+        role="status"
+        aria-label="Loading"
+        className="size-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent"
+      />
+    </div>
+  );
+}
+
+// Keeps the layout (sidebar, header) on screen while the page file loads
+const page = (Component) => (
+  <Suspense fallback={<PageLoader />}>
+    <Component />
+  </Suspense>
+);
 
 function RootRedirect() {
   return <Landing />;
@@ -51,69 +73,71 @@ const portal = (role, children) => (
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<RootRedirect />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/login-link" element={<Login />} />
-      <Route path="/register" element={<Register />} />
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        <Route path="/" element={<RootRedirect />} />
+        <Route path="/login" element={page(Login)} />
+        <Route path="/login-link" element={page(Login)} />
+        <Route path="/register" element={page(Register)} />
 
-      {portal(
-        "admin",
-        <>
-          <Route index element={<AdminHome />} />
-          <Route path="students" element={<Students />} />
-          <Route path="students/:id" element={<StudentDetail />} />
-          <Route path="people" element={<People />} />
-          <Route path="batches" element={<Batches />} />
-          <Route path="batches/:id" element={<BatchDetail />} />
-          <Route path="teacher-attendance" element={<TeacherAttendance />} />
-          <Route path="exams" element={<Exams />} />
-          <Route path="fees" element={<Fees />} />
-          <Route path="announcements" element={<Announcements />} />
-          <Route path="messages" element={<Messages />} />
-          <Route path="reports" element={<Reports />} />
-          <Route path="settings" element={<Settings />} />
-        </>
-      )}
+        {portal(
+          "admin",
+          <>
+            <Route index element={page(AdminHome)} />
+            <Route path="students" element={page(Students)} />
+            <Route path="students/:id" element={page(StudentDetail)} />
+            <Route path="people" element={page(People)} />
+            <Route path="batches" element={page(Batches)} />
+            <Route path="batches/:id" element={page(BatchDetail)} />
+            <Route path="teacher-attendance" element={page(TeacherAttendance)} />
+            <Route path="exams" element={page(Exams)} />
+            <Route path="fees" element={page(Fees)} />
+            <Route path="announcements" element={page(Announcements)} />
+            <Route path="messages" element={page(Messages)} />
+            <Route path="reports" element={page(Reports)} />
+            <Route path="settings" element={page(Settings)} />
+          </>
+        )}
 
-      {portal(
-        "teacher",
-        <>
-          <Route index element={<TeacherHome />} />
-          <Route path="batches/:id" element={<BatchDetail />} />
-          <Route path="attendance" element={<Attendance />} />
-          <Route path="exams" element={<Exams />} />
-          <Route path="announcements" element={<AnnouncementFeed />} />
-        </>
-      )}
+        {portal(
+          "teacher",
+          <>
+            <Route index element={page(TeacherHome)} />
+            <Route path="batches/:id" element={page(BatchDetail)} />
+            <Route path="attendance" element={page(Attendance)} />
+            <Route path="exams" element={page(Exams)} />
+            <Route path="announcements" element={page(AnnouncementFeed)} />
+          </>
+        )}
 
-      {/* Parents get their own mobile-first layout */}
-      <Route
-        path="/parent"
-        element={
-          <ProtectedRoute roles={["parent"]}>
-            <ParentLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<ParentHome />} />
-        <Route path="attendance" element={<ParentAttendance />} />
-        <Route path="fees" element={<ParentFees />} />
-        <Route path="results" element={<ParentResults />} />
-        <Route path="announcements" element={<ParentNotices />} />
-        <Route path="messages" element={<ParentMessages />} />
-      </Route>
+        {/* Parents get their own mobile-first layout */}
+        <Route
+          path="/parent"
+          element={
+            <ProtectedRoute roles={["parent"]}>
+              <ParentLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={page(ParentHome)} />
+          <Route path="attendance" element={page(ParentAttendance)} />
+          <Route path="fees" element={page(ParentFees)} />
+          <Route path="results" element={page(ParentResults)} />
+          <Route path="announcements" element={page(ParentNotices)} />
+          <Route path="messages" element={page(ParentMessages)} />
+        </Route>
 
-      {portal(
-        "superadmin",
-        <>
-          <Route index element={<Centers />} />
-          <Route path="payments" element={<CenterPayments />} />
-          <Route path="account" element={<SuperAdminSettings />} />
-        </>
-      )}
+        {portal(
+          "superadmin",
+          <>
+            <Route index element={page(Centers)} />
+            <Route path="payments" element={page(CenterPayments)} />
+            <Route path="account" element={page(SuperAdminSettings)} />
+          </>
+        )}
 
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+        <Route path="*" element={page(NotFound)} />
+      </Routes>
+    </Suspense>
   );
 }

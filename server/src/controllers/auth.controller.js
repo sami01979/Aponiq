@@ -114,7 +114,9 @@ export const me = asyncHandler(async (req, res) => {
 
 // PATCH /api/auth/me   { name?, phone?, email? }
 export const updateMe = asyncHandler(async (req, res) => {
-  const user = req.user;
+  // req.user is a plain object from the auth query, so load the document to save it
+  const user = await User.findById(req.user._id);
+  if (!user) throw new ApiError(401, "Account not available");
   const { name, phone, email } = req.body;
 
   if (name !== undefined) {

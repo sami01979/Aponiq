@@ -1,6 +1,7 @@
 import path from "path";
 import { fileURLToPath } from "url";
 import express from "express";
+import compression from "compression";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -34,6 +35,7 @@ const app = express();
 if (env.nodeEnv === "production") app.set("trust proxy", 1);
 
 app.use(helmet());
+app.use(compression());
 app.use(cors({ origin: env.clientUrl, credentials: true }));
 app.use(express.json({ limit: "10mb" })); // backups can be large
 app.use(cookieParser());
@@ -67,7 +69,19 @@ app.use("/api/backup", backupRoutes);
 // In production, serve the built React app (anything that isn't /api)
 if (env.nodeEnv === "production") {
   const clientDist = path.resolve(__dirname, "../../client/dist");
-  app.use(express.static(clientDist));
+  app.use(
+    express.static(clientDist, {
+      setHeaders(res, filePath) {
+        // Vite puts a content hash in every file name under /assets, so these files never change
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        } else if (/[\\/](sw\.js|registerSW\.js|manifest\.webmanifest)$/.test(filePath)) {
+          // The service worker and manifest must be checked on every visit
+          res.setHeader("Cache-Control", "no-cache");
+        }
+      },
+    })
+  );
   app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(clientDist, "index.html")));
 }
 
