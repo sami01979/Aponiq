@@ -3,7 +3,7 @@ import Logo from "./Logo";
 
 export default function AuthShell({ title, subtitle, children, footer }) {
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[1.05fr_1fr]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[1.05fr_1fr]">
       <aside className="hidden flex-col justify-between bg-indigo-900 p-12 text-white lg:flex">
         <Link to="/" aria-label="Pathoniq home" className="inline-flex self-start">
           <Logo />
@@ -20,14 +20,19 @@ export default function AuthShell({ title, subtitle, children, footer }) {
         <div />
       </aside>
 
-      <main className="flex min-h-screen items-center justify-center p-6 lg:min-h-0">
+      <main className="flex min-h-dvh items-start justify-center p-6 pt-8 sm:pt-10 lg:min-h-0 lg:items-center lg:pt-6">
         <div className="w-full max-w-sm">
-          <Link to="/" className="mb-6 inline-flex items-center text-sm font-medium text-gray-500 hover:text-indigo-700 lg:hidden">
-            Back to home
-          </Link>
-          <Link to="/" aria-label="Pathoniq home" className="mb-8 inline-flex lg:hidden">
-            <Logo dark />
-          </Link>
+          <div className="mb-8 flex items-center justify-between gap-3 lg:hidden">
+            <Link to="/" aria-label="Pathoniq home" className="inline-flex">
+              <Logo dark />
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex items-center text-sm font-medium text-gray-500 hover:text-indigo-700"
+            >
+              Back to home
+            </Link>
+          </div>
           <h1 className="font-display text-2xl font-semibold">{title}</h1>
           <p className="mb-6 mt-1 text-gray-500">{subtitle}</p>
           {children}

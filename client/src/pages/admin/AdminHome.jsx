@@ -154,6 +154,66 @@ function AttendanceChart({ days }) {
   );
 }
 
+function IncomeExpenseChart({ months }) {
+  const max = Math.max(...months.map((m) => Math.max(m.income, m.expenses)), 0);
+
+  if (!months.length || max === 0) {
+    return (
+      <div className="grid h-44 place-items-center rounded-xl border border-dashed border-gray-200">
+        <p className="text-sm text-gray-500">No fee income or expenses in the last 6 months.</p>
+      </div>
+    );
+  }
+
+  const summary = months
+    .map((m) => `${monthName(m.month)} income ${taka(m.income)}, expenses ${taka(m.expenses)}`)
+    .join(", ");
+
+  return (
+    <div role="img" aria-label={`Income vs expenses, last 6 months: ${summary}`}>
+      <div className="flex h-40 items-end gap-2 sm:gap-3">
+        {months.map((m, i) => {
+          const current = i === months.length - 1;
+          return (
+            <div key={m.month} className="flex h-full flex-1 flex-col justify-end">
+              <div className="flex h-full items-end gap-1">
+                <div
+                  title={`Income ${taka(m.income)}`}
+                  className={`w-1/2 rounded-t ${current ? "bg-chalk" : "bg-indigo-600/80 hover:bg-indigo-600"}`}
+                  style={{ height: `${Math.max((m.income / max) * 100, 2)}%` }}
+                />
+                <div
+                  title={`Expenses ${taka(m.expenses)}`}
+                  className="w-1/2 rounded-t bg-amber-400 hover:bg-amber-500"
+                  style={{ height: `${Math.max((m.expenses / max) * 100, 2)}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex gap-2 sm:gap-3">
+        {months.map((m, i) => (
+          <div
+            key={m.month}
+            className={`flex-1 text-center text-xs ${i === months.length - 1 ? "font-semibold text-gray-900" : "text-gray-500"}`}
+          >
+            {monthName(m.month)}
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-4 text-xs text-gray-500">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2.5 rounded-sm bg-indigo-600" /> Income (fees collected)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2.5 rounded-sm bg-amber-400" /> Expenses
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function CallChip({ phone }) {
   if (!phone) return <span className="text-xs text-gray-400">No phone</span>;
   return (
@@ -404,6 +464,24 @@ export default function AdminHome() {
           <AttendanceChart days={d.last7Attendance || []} />
         ) : (
           <div className="h-32 animate-pulse rounded-lg bg-gray-100" />
+        )}
+      </section>
+
+      {/* Income vs expenses chart */}
+      <section className="mt-4 rounded-xl bg-white p-5 shadow">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">Income vs expenses, last 6 months</h2>
+          {d?.trend?.length > 0 && (
+            <span className="text-sm text-gray-500">
+              This month: {taka(d.trend[d.trend.length - 1].income)} income, {taka(d.trend[d.trend.length - 1].expenses)}{" "}
+              expenses
+            </span>
+          )}
+        </div>
+        {d ? (
+          <IncomeExpenseChart months={d.trend || []} />
+        ) : (
+          <div className="h-44 animate-pulse rounded-lg bg-gray-100" />
         )}
       </section>
 
