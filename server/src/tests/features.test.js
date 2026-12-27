@@ -157,6 +157,13 @@ test("expenses are added per month and change the net in the report", async () =
   assert.equal(after.data.trend.find((t) => t.month === "2026-12").expenses, 3000);
   assert.equal(after.data.trend.find((t) => t.month === "2026-11").expenses, 0);
 
+  // Dashboard chart data: last 6 months of income and expenses
+  const dash = await api("GET", "/api/dashboard/admin", db.admin);
+  assert.equal(dash.status, 200);
+  assert.equal(dash.data.trend.length, 6);
+  assert.equal(dash.data.trend[5].expenses, 3000);
+  assert.equal(dash.data.trend[5].income, collected);
+
   // Remove one expense: totals follow
   const rent = list.data.expenses.find((e) => e.title === "Room rent");
   assert.equal((await api("DELETE", `/api/expenses/${rent._id}`, db.admin)).status, 200);

@@ -1,6 +1,7 @@
 import Attendance from "../models/Attendance.js";
 import Batch from "../models/Batch.js";
 import Enrollment from "../models/Enrollment.js";
+import Expense from "../models/Expense.js";
 import Fee from "../models/Fee.js";
 import TeacherAttendance from "../models/TeacherAttendance.js";
 import User from "../models/User.js";
@@ -13,6 +14,22 @@ const weekdayKey = (d) =>
   d.toLocaleDateString("en-US", { timeZone: TZ, weekday: "short" }).toLowerCase(); // "sat"
 
 const parentPhone = (student) => student?.parents?.[0]?.phone || null;
+
+// Last `count` months ending at `month` (oldest first)
+const monthsEndingAt = (month, count) => {
+  const [y, m] = month.split("-").map(Number);
+  const out = [];
+  for (let i = count - 1; i >= 0; i--) {
+    let mm = m - i;
+    let yy = y;
+    while (mm <= 0) {
+      mm += 12;
+      yy -= 1;
+    }
+    out.push(`${yy}-${String(mm).padStart(2, "0")}`);
+  }
+  return out;
+};
 
 const studentWithParents = {
   path: "student",
@@ -34,9 +51,22 @@ export const adminDashboard = asyncHandler(async (req, res) => {
 
   const since = new Date(now.getTime() - 8 * 86400000);
   const overdueFilter = { center, status: { $ne: "paid" }, month: { $lt: month } };
+  const trendMonths = monthsEndingAt(month, 6);
 
-  const [usage, payments, monthFees, overdueDocs, overdueCount, teachers, teacherDoc, classes, attendance, attWeek] =
-    await Promise.all([
+  const [
+    usage,
+    payments,
+    monthFees,
+    overdueDocs,
+    overdueCount,
+    teachers,
+    teacherDoc,
+    classes,
+    attendance,
+    attWeek,
+    feeTrendAgg,
+    expenseTrendAgg,
+  ] = await Promise.all([
       getUsage(center),
       // Money received per day (for the 7-day chart)
       Fee.aggregate([
@@ -80,6 +110,16 @@ export const adminDashboard = asyncHandler(async (req, res) => {
           },
         },
       ]),
+      // Fee income per month for the income vs expenses chart (last 6 months)
+      Fee.aggregate([
+        { $match: { center, month: { $in: trendMonths } } },
+        { $group: { _id: "$month", income: { $sum: "$paid" } } },
+      ]),
+      // Expenses per month for the income vs expenses chart (last 6 months)
+      Expense.aggregate([
+        { $match: { center, month: { $in: trendMonths } } },
+        { $group: { _id: "$month", expenses: { $sum: "$amount" } } },
+      ]),
     ]);
 
   const byDay = Object.fromEntries(payments.map((p) => [p._id, p.total]));
@@ -95,6 +135,14 @@ export const adminDashboard = asyncHandler(async (req, res) => {
 
   const billed = monthFees[0]?.billed || 0;
   const collected = monthFees[0]?.collected || 0;
+
+  const incomeByMonth = Object.fromEntries(feeTrendAgg.map((t) => [t._id, t.income]));
+  const expenseByMonth = Object.fromEntries(expenseTrendAgg.map((t) => [t._id, t.expenses]));
+  const trend = trendMonths.map((m) => ({
+    month: m,
+    income: incomeByMonth[m] || 0,
+    expenses: expenseByMonth[m] || 0,
+  }));
 
   // Teacher attendance today (late counts as present)
   const absentTeachers = [];
@@ -155,6 +203,7 @@ export const adminDashboard = asyncHandler(async (req, res) => {
     activeStudents: usage.count,
     plan: { name: usage.plan, limit: usage.limit },
     fees: { month, billed, collected, outstanding: billed - collected },
+    trend,
     last7,
     last7Attendance,
     teachers: {
