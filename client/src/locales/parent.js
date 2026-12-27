@@ -20,6 +20,7 @@ export const STRINGS = {
     loadError: "লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
     noChildren: "আপনার অ্যাকাউন্টে এখনো কোনো সন্তান যুক্ত করা হয়নি। অনুগ্রহ করে কোচিং সেন্টারে যোগাযোগ করুন।",
     signOut: "লগআউট",
+    installApp: "অ্যাপ ইনস্টল করুন",
 
     attendanceThisMonth: "এই মাসের উপস্থিতি",
     noAttendanceYet: "এই মাসে এখনো কোনো ক্লাসের উপস্থিতি নেওয়া হয়নি",
@@ -129,6 +130,7 @@ export const STRINGS = {
     loadError: "Could not load. Check your connection and try again.",
     noChildren: "No child is linked to your account yet. Please contact the coaching center.",
     signOut: "Sign out",
+    installApp: "Install app",
 
     attendanceThisMonth: "Attendance this month",
     noAttendanceYet: "No classes recorded yet this month",

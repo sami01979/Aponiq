@@ -23,6 +23,7 @@ import Logo from "../components/Logo";
 import useUnreadMessages from "../hooks/useUnreadMessages";
 import usePendingPayments from "../hooks/usePendingPayments";
 import usePendingCenterPayments from "../hooks/usePendingCenterPayments";
+import InstallApp from "../components/InstallApp";
 
 const NAV = {
   admin: [
@@ -99,6 +100,7 @@ function SidebarContent({ user, onNavigate, onLogout, unread = 0, pendingPayment
       <div className="border-t border-white/10 p-4">
         <div className="truncate text-sm font-medium text-white">{user.name}</div>
         <div className="text-xs text-white/50">{ROLE_LABEL[user.role]}</div>
+        <InstallApp variant="text" className="mt-3" />
         <button onClick={onLogout} className="mt-3 flex items-center gap-2 text-sm text-white/70 hover:text-white">
           <LogOut size={16} strokeWidth={1.75} />
           Sign out

@@ -22,6 +22,7 @@ import {
   Zap,
 } from "lucide-react";
 import Logo from "../components/Logo";
+import InstallApp from "../components/InstallApp";
 import { useAuth, roleHome } from "../context/AuthContext";
 
 const NAV = [
@@ -111,7 +112,7 @@ const WHY = [
   {
     icon: Smartphone,
     title: "Made for the phone",
-    text: "It works on any phone and on a computer. No app install is needed.",
+    text: "It works on any phone and on a computer. Install it on your home screen like an app.",
   },
   {
     icon: Zap,
@@ -331,6 +332,7 @@ export default function Landing() {
           </nav>
 
           <div className="hidden items-center gap-2 md:flex">
+            <InstallApp variant="light" />
             <Link
               to="/login"
               className="rounded-xl px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-900/5"
@@ -385,6 +387,7 @@ export default function Landing() {
                 Sign up
               </Link>
             </div>
+            <InstallApp variant="light" className="mt-2 w-full py-3" />
           </div>
         )}
       </header>
@@ -449,7 +452,7 @@ export default function Landing() {
               </Link>
             </div>
             <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/60">
-              {["No app install", "Works on any phone", "English and Bangla"].map((t) => (
+              {["Install on your phone", "Works on any phone", "English and Bangla"].map((t) => (
                 <span key={t} className="inline-flex items-center gap-1.5">
                   <Check size={15} className="text-emerald-400" /> {t}
                 </span>

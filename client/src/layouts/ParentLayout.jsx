@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Award, Bell, CalendarCheck, House, MessageCircle, Wallet } from "lucide-react";
+import InstallApp from "../components/InstallApp";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import { LangProvider, useLang } from "../context/LangContext";
@@ -121,6 +122,7 @@ function Shell() {
             )}
 
             <div className="ml-auto flex items-center gap-2">
+              <InstallApp compact label={t("installApp")} />
               {messagesOn && (
                 <Link
                   to="/parent/messages"

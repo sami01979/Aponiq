@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import InstallApp from "./InstallApp";
 import Logo from "./Logo";
 
 export default function AuthShell({ title, subtitle, children, footer }) {
@@ -37,6 +38,9 @@ export default function AuthShell({ title, subtitle, children, footer }) {
           <p className="mb-6 mt-1 text-gray-500">{subtitle}</p>
           {children}
           {footer && <div className="mt-6 text-sm text-gray-500">{footer}</div>}
+          <div className="mt-6">
+            <InstallApp variant="light" />
+          </div>
         </div>
       </main>
     </div>
